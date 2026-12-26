@@ -55,3 +55,5 @@ Use a writable project copy. A read-only project stops the run before the scan o
 ## Transfer a format 1 pair
 
 Enable stable numeric layer and table IDs before preparing files for another application. Keep names and IDs unchanged. Under the selected output folder, transfer `metadata/Park.json` and `metadata/Park.profile.json` as a pair. The profile's `answers` property holds the SHA-256 of the exact answer bytes. Reformatting JSON or converting line endings changes this value. Regenerate the pair after edits to the map, data or answers, and have the receiving application validate the files before use.
+
+A test line for the privacy check.
