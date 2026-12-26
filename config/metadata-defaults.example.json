@@ -1,0 +1,10 @@
+{
+  "owner": "Parks inventory team",
+  "classification": "Public",
+  "contact": "Asset information desk",
+  "update_frequency": "Quarterly",
+  "fields": {
+    "inspection_date": {"meaning_en": "Day of the site visit", "unit": ""},
+    "height_m": {"meaning_en": "Height above the ground", "unit": "m"}
+  }
+}
