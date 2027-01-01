@@ -3,7 +3,7 @@
 Report a problem privately with *Report a vulnerability* under **Security** on the page of this repository. A case where a
 value, a name of a person or a private link gets through is such a problem. Do not open a public issue or pull request for it,
 and do not attach a real project, map or metadata file: a small invented one that shows the problem is enough.
-Maintainers keep known gaps in draft security advisories until they are fixed.
+Maintainers keep known gaps private until they are fixed.
 
 ## What must always be true
 
