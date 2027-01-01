@@ -17,9 +17,9 @@ Rules explain about three of four fields on maps that they have not seen. Two te
 ### What leaves the computer
 
 - FR1. The request holds the name of the layer or table and, for each field, the name, the alias and the type, with fixed instructions. It holds no value, range, count, code list, definition, path, database or server name, and no answer of the form.
-- FR2. Fields flagged as personal, and fields with a meaning written by the author, in the shared defaults or in the answers for another map, are not in the request.
+- FR2. Fields flagged as personal, and fields with a meaning written by the author, and fields whose meaning **Suggest Metadata** takes from the shared defaults or from the answers for another map, are not in the request. A field that the last run flagged from its values counts as personal. When two other maps disagree on a meaning, neither is taken and the field is sent.
 - FR3. The author can leave out the names of the layers. They are then numbered.
-- FR4. Nothing is sent before the author has seen the list. The tick counts only for the same list, address and model. After a change the tool shows the new list and sends nothing.
+- FR4. Nothing is sent before the author has seen the list. The tick counts only for the same list, address and model, and for the person and computer that the list was shown to. After a change the tool shows the new list and sends nothing.
 - FR5. A name or alias that holds a private value, by the checks of the existing tool, is left out with its field.
 
 ### Connection and token
@@ -34,7 +34,7 @@ Rules explain about three of four fields on maps that they have not seen. Two te
 - FR10. The answer is accepted only as one short line of English for a field that was sent, or as empty. Everything else is dropped: other fields, long text, markup, web addresses and private values.
 - FR11. The model decides nothing else. What is personal, which values are shown, units, keys and links stay with the rules and the author.
 - FR12. A suggestion is used only after the author ticks it. It never replaces a meaning by the author. A suggestion lapses when the alias or type of its field changes.
-- FR13. The saved profile says that the meaning came from a model and was accepted by the author.
+- FR13. The saved profile says that the meaning came from a model and was accepted by the author. The answers record the accepted text under `ai_meanings`, so that the origin does not depend on another file. A text that the author rewrites is the author's own.
 
 ### Wording
 

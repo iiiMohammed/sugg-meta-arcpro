@@ -73,7 +73,8 @@ _ONLY_PEOPLE = frozenset("by gender marital nationality religion salary sex".spl
 # These meanings were written for a field with the same name in another map.
 BORROWED = ("other map", "shared defaults")
 # None of these can open the values of a field. A model decides nothing about values, also when the author accepts its words.
-_BORROWED = (*BORROWED, "AI suggestion, accepted by the author")
+AI_BASIS = "AI suggestion, accepted by the author"
+_BORROWED = (*BORROWED, AI_BASIS)
 # Someone wrote these meanings. The others come from the name and the alias.
 _TOLD = (*_BORROWED, "author", "source metadata")
 

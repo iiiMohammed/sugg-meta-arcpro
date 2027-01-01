@@ -231,6 +231,13 @@ def _validate(doc):
         for key in ticks:
             _safe_identifier(key)
         result["shown_values"] = dict(ticks)
+    accepted = doc.get("ai_meanings")
+    if accepted is not None:
+        if not isinstance(accepted, dict):
+            raise _Problem("Check the JSON structure of the defaults and saved answers.")
+        for key in accepted:
+            _safe_identifier(key)
+        result["ai_meanings"] = {key: _text(text) for key, text in accepted.items()}
     if result.get("licence") and result.get("licence_id"):
         raise _Problem("Choose one standard licence or supply custom terms.")
     result["fields"] = {}
@@ -274,8 +281,9 @@ def _load(path):
         entry = _read(file)
         if file != path:
             glossary.update((k.casefold(), dict(v, basis="shared defaults")) for k, v in entry.pop("fields").items())
-            # Only the author of this map can allow the values of its fields.
+            # Only the author of this map can allow the values of its fields or accept a suggestion.
             entry.pop("shown_values", None)
+            entry.pop("ai_meanings", None)
         # An unticked box must win over a ticked one in the shared defaults.
         entry = {k: v for k, v in entry.items() if k == "fields" or v or v is False}
         if entry.get("licence_id") or entry.get("licence"):
@@ -414,12 +422,16 @@ def _offered(proposals, path):
 def _offers(proposals, offered, written):
     """List the suggestions for the form, without those for a field that the author has explained."""
     return [[layer, field, offered[key], False] for (layer, field), proposal in proposals.items()
-            if (key := layer + "/" + field) in offered and not (written.get(key) or {}).get("meaning_en")
+            if (key := layer + "/" + field) in offered and not proposal["told"] and not (written.get(key) or {}).get("meaning_en")
             and offered[key].casefold() != proposal["meaning_en"].casefold()]
 
 
-def _accept(params, answers, offered):
-    """Take the suggestions that the author ticked. A meaning that the author typed stays."""
+def _accept(params, answers, offered, accepted):
+    """Take the suggestions that the author ticked, and record their origin. A meaning that the author typed stays.
+
+    accepted holds the texts from earlier runs. Each one counts until the author rewrites it.
+    """
+    taken = dict(accepted)
     for layer, field, text, ticked in params["ai_suggestions"].values or []:
         if ticked not in (True, "true", "True"):
             continue
@@ -428,6 +440,10 @@ def _accept(params, answers, offered):
             raise _Problem("Refresh the field tables. An AI suggestion no longer fits its field.")
         entry = answers["fields"].setdefault(key, {"meaning_en": "", "unit": ""})
         entry["meaning_en"] = entry["meaning_en"] or _text(text)
+        taken[key] = text
+    taken = {key: text for key, text in taken.items() if answers["fields"].get(key, {}).get("meaning_en") == text}
+    if taken:
+        answers["ai_meanings"] = taken
 
 
 def _ticked_text(params):
@@ -450,7 +466,7 @@ def _rows(proposals, saved):
     return meanings, units
 
 
-def _answers(params, proposals, offered):
+def _answers(params, proposals, offered=None, accepted=None):
     raw = {key: params[key].valueAsText or "" for key in (*_LABELS, *_STANDARD_LABELS)}
     raw["ai_use"] = raw["ai_use"] or mdgen.AI_USE_DEFAULT
     answers = {k: v for k, v in _validate(raw).items() if k == "fields" or v}
@@ -469,7 +485,7 @@ def _answers(params, proposals, offered):
             value = _text(value or "")
             if value and value != proposals[key][k]:
                 answers["fields"].setdefault(layer + "/" + field, {"meaning_en": "", "unit": ""})[k] = value
-    _accept(params, answers, offered)
+    _accept(params, answers, offered or {}, accepted or {})
     for (layer, field), proposal in proposals.items():
         key = layer + "/" + field
         edit = answers["fields"].get(key, {})
@@ -934,7 +950,7 @@ class SuggestMetadata:
                 m, files = _resolve(params)
                 if m.metadata.isReadOnly:
                     raise _Problem("The map metadata cannot be edited.")
-                _, glossary = _load(files[0])
+                saved, glossary = _load(files[0])
                 with readers.preserve_table_selections(m) as tables:
                     items = _sources(m, tables)
                     if coverage := _coverage(m, items):
@@ -943,7 +959,7 @@ class SuggestMetadata:
                         messages.addWarningMessage("Confirm table selections before editing other records.")
                     proposals = _proposals(items, glossary)
                     offered = _offered(proposals, files[0])
-                    answers, sensitive = _answers(params, proposals, offered)
+                    answers, sensitive = _answers(params, proposals, offered, saved.get("ai_meanings"))
                     ticks = _shown(params, proposals, sensitive)
                     if ticks:
                         answers["shown_values"] = ticks
@@ -960,10 +976,6 @@ class SuggestMetadata:
                         m, progress=_progress, cancelled=_cancelled, sources=items, sensitive=sensitive,
                         stats=bool(params["statistics"].value), geometry_check=bool(params["geometry_check"].value),
                     )
-                    for layer in layers:
-                        for field in layer["fields"]:
-                            if text := offered.get(layer["name"] + "/" + field["name"]):
-                                field["_ai"] = text
                     ruled = bool(params["rule_checks"].value)
                     mdgen.suggest_fields(layers, glossary, keep=ruled, shown={
                         item.longName: {field: proposal["ticket"] for (layer, field), proposal in proposals.items()
@@ -1014,7 +1026,15 @@ class SuggestMetadata:
             raise arcpy.ExecuteError(detail) from None
 
 
-def _to_send(items, proposals, written, named):
+def _found_personal(last):
+    """List the fields that the last run flagged as personal, also from their values."""
+    try:
+        return {(layer["name"], field["name"]) for layer in json.loads(last)["layers"] for field in layer["fields"] if field.get("personal") is not False}
+    except (ValueError, LookupError, TypeError, AttributeError, RecursionError):
+        return set()
+
+
+def _to_send(items, proposals, written, named, personal=frozenset()):
     """Return what would be sent for each layer, with the field behind each id. Count the fields that are left out."""
     tables, left = [], 0
     for number, item in enumerate(items, 1):
@@ -1023,7 +1043,7 @@ def _to_send(items, proposals, written, named):
             if layer != item.longName:
                 continue
             edit = written.get(layer + "/" + field) or {}
-            if proposal["personal"] or proposal["told"] or edit.get("meaning_en") or _names_person(field, edit):
+            if proposal["personal"] or (layer, field) in personal or proposal["told"] or edit.get("meaning_en") or _names_person(field, edit):
                 left += 1
             else:
                 fields.append((field, proposal["alias"], proposal["type"]))
@@ -1037,7 +1057,7 @@ def _to_send(items, proposals, written, named):
 def _save_suggestions(target, listed, model, suggestions):
     """Replace the file of suggestions in one step."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps({"listed": listed, "model": model, "suggestions": suggestions}, ensure_ascii=False, indent=2)
+    text = json.dumps({"format": ai.FORMAT, "listed": listed, "model": model, "suggestions": suggestions}, ensure_ascii=False, indent=2)
     handle, new = tempfile.mkstemp(prefix=".metadata_", dir=target.parent)
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as file:
@@ -1081,8 +1101,8 @@ class SuggestMeanings:
                 _checkpoint()
                 m, files = _resolve(params)
                 url = ai.address(params["address"].valueAsText)
-                model = ai.model_name(params["model"].valueAsText)
                 token = ai.token_text(params["token"].valueAsText)
+                model = ai.model_name(params["model"].valueAsText, token)
                 target = _suggestions_file(files[0])
                 if target.exists() and not ai.is_own(target):
                     raise _Problem("Close or move the .suggestions file. It cannot be read, or this tool did not write it.")
@@ -1090,7 +1110,8 @@ class SuggestMeanings:
                 with readers.preserve_table_selections(m) as tables:
                     items = _sources(m, tables)
                     proposals = _proposals(items, glossary)
-                listing, left = _to_send(items, proposals, defaults["fields"], bool(params["layer_names"].value))
+                listing, left = _to_send(items, proposals, defaults["fields"], bool(params["layer_names"].value),
+                                         _found_personal(_last_run(files[1])))
                 if left:
                     messages.addMessage(f"Left out: {left} fields that are personal, have a meaning from a person, or hold something private in the name or alias.")
                 if not listing:

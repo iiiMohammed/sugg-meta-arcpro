@@ -1229,7 +1229,7 @@ def test_a_suggestion_is_used_only_after_a_tick_and_keeps_its_origin(session, as
     restore(session)
     session.run()
     meaning = json.loads(session.profile.read_bytes())["layers"][0]["fields"][0]["meaning"]
-    assert meaning["text"] == "State of the gate" and meaning["basis"] == session.toolbox.ai.BASIS
+    assert meaning["text"] == "State of the gate" and meaning["basis"] == session.toolbox.exposure.AI_BASIS
     assert "suggested by an AI model and accepted by the author" in session.table.metadata.description
     # What the author accepted is not asked about again.
     asked.log.clear()
@@ -1250,6 +1250,42 @@ def test_an_accepted_suggestion_cannot_open_the_values(session, asked):
     session.params["ai_suggestions"].values = [["Sites", "kind", "Building type", True]]
     session.run()
     assert "Open" not in session.profile.read_text() + session.table.metadata.description
+    # The origin must not depend on the file of suggestions or on the alias.
+    for change in (asked.file.unlink, lambda: rename_alias(session, "Kind code")):
+        change()
+        session.tool.updateParameters(session.ps)
+        restore(session)
+        session.run()
+        assert "Open" not in session.profile.read_text() + session.table.metadata.description
+        assert "accepted by the author" in session.profile.read_text()
+    session.params["fields"].values = [["Sites", "kind", "Phase of the work"]]
+    session.run()
+    assert '"ai_meanings"' not in session.answers.read_text()
+
+
+def test_a_meaning_typed_by_the_author_is_the_authors_own(session, asked):
+    suggest(asked)
+    session.params["fields"].values = [["Sites", "kind", "State of the gate"]]
+    session.run()
+    assert json.loads(session.profile.read_bytes())["layers"][0]["fields"][0]["meaning"]["basis"] == "author"
+
+
+@pytest.mark.parametrize("content", ['["suggestions"]', '"my suggestions"', '{"suggestions": {"note": "one"}}'])
+def test_a_file_of_someone_else_is_not_replaced(session, asked, content):
+    asked.file.parent.mkdir()
+    asked.file.write_text(content)
+    with pytest.raises(RuntimeError, match="this tool did not write it"):
+        asked.run()
+    assert asked.file.read_text() == content
+
+
+def test_a_field_that_the_last_run_flagged_from_its_values_is_not_sent(session, asked):
+    session.run()
+    record = json.loads(session.profile.read_bytes())
+    record["layers"][0]["fields"][0]["personal"] = True
+    session.profile.write_text(json.dumps(record))
+    with pytest.raises(RuntimeError, match="No field is left"):
+        asked.run()
 
 
 def test_a_suggestion_about_a_person_hides_the_field(session, asked):

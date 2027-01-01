@@ -34,7 +34,7 @@ This step is optional. **Suggest Metadata** works without it and never contacts 
 4. Read the names. Clear **Include the names of the layers** if a layer name must not leave your computer. Then tick **Send this list** and run again. If the list, the address or the model has changed, the tool shows the new list and sends nothing.
 5. Open **Suggest Metadata** again. Under **Fields**, **AI suggestions, not reviewed** lists each suggestion that differs from the current meaning. Tick the right ones and run. A meaning that you typed is never replaced. To change an accepted one later, edit it under **Field meanings**.
 
-The suggestions are kept in `metadata/<map name>.suggestions`. You can delete this file. The profile then says that the meanings you accepted come from the author. A suggestion disappears when the alias or type of its field changes.
+The suggestions are kept in `metadata/<map name>.suggestions`. You can delete this file. The meanings that you accepted stay in your answers, with their origin. A suggestion disappears when the alias or type of its field changes.
 
 A model can be wrong and sound sure. Compare each suggestion with the data before you tick it.
 

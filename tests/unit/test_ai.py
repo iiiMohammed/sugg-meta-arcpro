@@ -3,6 +3,7 @@
 import http.server
 import json
 import threading
+import time
 
 import pytest
 
@@ -26,6 +27,9 @@ def service():
                 self.send_header(*pair)
             self.send_header("Content-Length", str(len(content)))
             self.end_headers()
+            while server.drip and not server.closing:
+                self.wfile.write(b" ")
+                time.sleep(0.05)
             self.wfile.write(content)
 
         do_GET = do_POST
@@ -35,6 +39,7 @@ def service():
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service)
     server.seen, server.wait, server.handle_error = [], None, lambda *_: None
+    server.drip = server.closing = False
     server.reply = 200, {}, reply('{"1": "Date of the visit"}')
     server.url = f"http://127.0.0.1:{server.server_port}/v1/chat/completions"
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -73,8 +78,15 @@ def test_a_failure_says_what_to_check_and_nothing_of_the_service(service, status
     assert caught.value.__cause__ is None and len(service.seen) == 1
 
 
-def test_a_slow_service_can_be_cancelled_and_has_a_limit(service, monkeypatch):
+def workers():
+    return [thread for thread in threading.enumerate() if "work" in thread.name]
+
+
+@pytest.mark.parametrize("drip", [False, True])
+def test_a_slow_service_can_be_cancelled_and_leaves_no_thread(service, monkeypatch, drip):
     service.wait = threading.Event()
+    if drip:
+        service.wait, service.drip = None, True
 
     def cancel():
         raise KeyboardInterrupt
@@ -83,7 +95,12 @@ def test_a_slow_service_can_be_cancelled_and_has_a_limit(service, monkeypatch):
     monkeypatch.setattr(ai, "SECONDS", 0.1)
     with pytest.raises(ai.Failed, match="in time|could not be reached"):
         ai.ask(service.url, "invented", TOKEN, "{}")
-    service.wait.set()
+    for thread in workers():
+        thread.join(2)
+    assert not workers() and len(service.seen) >= 1
+    service.closing = True
+    if service.wait:
+        service.wait.set()
 
 
 @pytest.mark.parametrize("text, url", [
@@ -110,6 +127,7 @@ def test_the_list_leaves_out_private_names_and_the_place_of_the_data():
     assert json.loads(content) == {"table": "Visits", "fields": [
         {"id": "1", "name": "STATUS", "alias": "", "type": "String"}, {"id": "2", "name": "d", "alias": "\u0627\u0644\u062d\u0627\u0644\u0629", "type": "String"}]}
     assert known == {"1": "gisdb.owner.Visits.STATUS", "2": "d"}
+    assert ai.table("Visits", [("d", "", "String")], 1) == ai.table("gisdb.owner.Visits", [("d", "", "String")], 1)
     assert json.loads(ai.table("https://example.com/x", [("d", "", "String")], 3)[0])["table"] == "Table 3"
     assert json.loads(ai.table("Visits", [("d", "", "String")], 3, named=False)[0])["table"] == "Table 3"
     assert ai.table("Visits", [], 1) is None
@@ -118,7 +136,8 @@ def test_the_list_leaves_out_private_names_and_the_place_of_the_data():
 @pytest.mark.parametrize("text", [
     "", None, 7, ["Date of the visit"], "ok", "unknown", "N/A", "Date\nof the visit", "Date of <b>visit</b>", "See https://example.com for the date",
     "Date of the visit " * 10, "Telephone is +966500000000", "me@example.com of the visit", "token=abc of the visit", "\u062a\u0627\u0631\u064a\u062e",
-    "Name of the " + TOKEN, "Fecha de la visita del inspector", "**Date** of the visit", "Date\u202e of the visit"])
+    "Name of the " + TOKEN, "Fecha de la visita del inspector", "**Date** of the visit", "Date\u202e of the visit",
+    "Details of the visit at bit.ly/abc", "The path is D:/data/roads", "See evil.io/login for the date of the visit"])
 def test_dropped_answers(text):
     assert ai.meaning(text, TOKEN) == ""
 
@@ -142,8 +161,45 @@ def test_an_answer_without_a_list_fails(text):
         ai.read_answer(text, {"1": "dt"})
 
 
-@pytest.mark.parametrize("content", ["", "[]", "{}", '{"suggestions": []}', '{"suggestions": {"a/b": 1, "a/c": {"meaning": "<b>x</b>", "ticket": "1"}}}'])
+@pytest.mark.parametrize("content", ["", "[]", "{}", '{"suggestions": []}', '["suggestions"]', '{"format": "suggest-metadata suggestions 1", "suggestions": {"a/b": 1, "a/c": {"meaning": "<b>x</b>", "ticket": "1"}}}'])
 def test_a_changed_file_can_only_lose_entries(tmp_path, content):
     path = tmp_path / "Park.suggestions"
     path.write_text(content, encoding="utf-8")
     assert ai.load(path)["suggestions"] == {}
+
+
+@pytest.mark.parametrize("layer, title", [
+    ("gisprod.dbo.Roads 2024", "Roads 2024"), ("gisdb.owner.Roads-2024", "Roads-2024"), ("gisprod.dbo.Roads (copy)", "Roads (copy)"),
+    ("2024db.dbo.Roads", "Roads"), ("Roads (gisprod.dbo.Roads)", "Roads (Roads)"), ('gisdb."CORP\\invented".Roads', "Roads"), ("gisdb.sde.Roads", "Roads"),
+    ("Area\\gisdb.dbo.Roads", "Roads"), ("Roads.shp", "Roads"), ("Roads 1.5 km", "Roads 1.5 km"), ("Roads 31.12.2025", "Roads 31.12.2025"),
+    ("St. Louis", "St. Louis"), ("D:/work/Roads", "Table 1"), ("Roads on server1:5432", "Table 1")])
+def test_the_source_is_taken_out_of_the_name_of_a_layer(layer, title):
+    assert json.loads(ai.table(layer, [("d", "", "String")], 1)[0])["table"] == title
+
+
+@pytest.mark.parametrize("name, alias, shown", [
+    ('gisdb."CORP\\invented".Roads.STATUS', 'gisdb."CORP\\invented".Roads.STATUS', ""), ("gisprod.dbo.Roads 2024.STATUS", "gisprod.dbo.Roads 2024.STATUS", ""),
+    ("gisdb.dbo.Roads.STATUS", "State", "State"), ("STATUS", "State\u202e of it", "State of it"), ("STATUS", "Length/Width", "Length/Width"),
+    ("STATUS", "Scale 1:5000", "Scale 1:5000")])
+def test_the_source_is_taken_out_of_the_name_of_a_field(name, alias, shown):
+    content, known = ai.table("Roads", [(name, alias, "String")], 1)
+    assert json.loads(content)["fields"] == [{"id": "1", "name": "STATUS", "alias": shown, "type": "String"}] and known == {"1": name}
+
+
+@pytest.mark.parametrize("alias", ["from D:/projects/roads", "see D:\\data\\roads", "/mnt/gisdata/roads", "Status on SERVER1\\GIS", "Server=s1;Database=gis",
+                                   "AccountKey=abc", "localhost:5432", "fe80:0:0:1::2"])
+def test_an_alias_with_a_place_or_a_key_leaves_its_field_out(alias):
+    assert ai.table("Roads", [("STATUS", alias, "String")], 1) is None
+
+
+def test_a_token_in_the_entry_of_the_model_is_refused():
+    for text in (TOKEN, "sk-invented"):
+        with pytest.raises(ai.Refused, match="looks like a token"):
+            ai.model_name(text, TOKEN)
+
+
+def test_another_person_has_not_seen_the_list(monkeypatch):
+    first = ai.digest("u", "m", ["t"])
+    assert first == ai.digest("u", "m", ["t"])
+    monkeypatch.setenv("USERNAME", "invented")
+    assert first != ai.digest("u", "m", ["t"])

@@ -1,18 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """Ask a service for field meanings, only when the author has approved the exact list. Nothing here decides on its own to send."""
+import contextlib
 import hashlib
 import json
+import os
 import re
+import socket
 import threading
 import time
 from urllib.parse import urlsplit
 
 from . import mdgen
 
-BASIS = "AI suggestion, accepted by the author"
+FORMAT = "suggest-metadata suggestions 1"
 MOST_LETTERS = 120
 MOST_BYTES = 2_000_000
 SECONDS = 180
+CONNECTING = 20
 
 INSTRUCTIONS = (
     "You write a data dictionary for a map. You get one table as JSON, with the name, alias and type of each field. "
@@ -33,19 +37,31 @@ class Failed(Refused):
     pass
 
 
-# A joined or enterprise source writes its database, owner and table before the name.
-_QUALIFIED = re.compile(r"(?:[^\W\d][\w$#-]*\.)+([^\W\d][\w$#]*)")
-_PLACE = re.compile(r"://|\\\\|^[A-Za-z]:[\\/]|\d{1,3}(?:\.\d{1,3}){3}|\bwww\.|\.(?:com|net|org|gov|edu|local|lan|internal|sde|gdb|mdb)\b", re.IGNORECASE)
+# An enterprise source writes its database, owner and table before the name, such as gisdb."CORP\\user".Roads.
+_QUOTED = re.compile(r'"[^"]*"\.')
+_PART = r"(?=[\w$#@-]*[^\W\d])[\w$#@-]+\."
+_QUALIFIER = re.compile(rf"(?<![\w.$#@-]){_PART}(?:{_PART})+(?=\w)|^{_PART}(?=[^\W\d])")
+_FILE = re.compile(r"\.(?:csv|txt|xlsx?|dbf|shp|(?:geo)?json|km[lz]|gpkg)$", re.IGNORECASE)
+# These turn the text around on the screen, so that the author would see another list.
+_TURNS = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+_PLACE = re.compile(
+    r"://|\\|\b[a-z]:/|(?:^|\s)~?/\w+/|\d{1,3}(?:\.\d{1,3}){3}|(?:[\da-f]{0,4}:){3,}|\b[a-z][\w.-]*:\d{2,5}\b|\bwww\.|\b[\w-]+\.[a-z]{2,}/"
+    r"|\.(?:com|net|org|gov|edu|local|lan|internal|sde|gdb|mdb)\b"
+    r"|\b(?:server|database|data source|initial catalog|user id|uid|\w*(?:account|access)key)\s*=", re.IGNORECASE)
 
 
 def _private(text):
     return bool(mdgen.looks_personal(text) or mdgen.CREDENTIAL.search(text) or _PLACE.search(text))
 
 
-def _bare(text):
-    text = " ".join(str(text or "").split())
-    found = _QUALIFIED.fullmatch(text)
-    return found[1] if found else text
+def _plain(text):
+    return " ".join(_TURNS.sub("", str(text or "")).split())
+
+
+def _title(layer):
+    """Return the name of a layer without its groups and without the place of its source."""
+    title = _QUOTED.sub("", _plain(layer)).rpartition("\\")[2]
+    return _QUALIFIER.sub("", _FILE.sub("", title)).strip()
 
 
 def table(layer, fields, number, named=True):
@@ -53,12 +69,16 @@ def table(layer, fields, number, named=True):
 
     fields holds the name, alias and type of each field.
     """
-    title = _bare(layer.rpartition("\\")[2])
+    title = _title(layer)
     if not named or not title or _private(title):
         title = f"Table {number}"
     sent, known = [], {}
     for name, alias, kind in fields:
-        short, label = _bare(name), _bare(alias)
+        # The name of a field holds no dot, so everything before the last one is the place of its table.
+        short, label = _plain(name).rpartition(".")[2], _plain(alias)
+        if label.endswith("." + short):
+            label = ""
+        label = _QUALIFIER.sub("", _QUOTED.sub("", label))
         if not short or _private(short) or _private(label):
             continue
         key = str(len(known) + 1)
@@ -86,8 +106,10 @@ def _here(host):
     return host in ("localhost", "127.0.0.1", "::1")
 
 
-def model_name(text):
+def model_name(text, token=""):
     text = (text or "").strip()
+    if text and (text == token or text.startswith("sk-")):
+        raise Refused("This looks like a token. Enter the name of the model here.")
     if not re.fullmatch(r"[\w./:@+-]{1,200}", text, re.ASCII) or mdgen.CREDENTIAL.search(text):
         raise Refused("Enter the name of the model as the service writes it.")
     return text
@@ -101,12 +123,57 @@ def token_text(text):
 
 
 def digest(url, model, tables):
-    """Say what the tick of the author stands for. Another list, address or model needs a new one."""
-    return hashlib.sha256(json.dumps([url, model, INSTRUCTIONS, tables], ensure_ascii=False).encode("utf-8", "surrogatepass")).hexdigest()
+    """Say what the tick of the author stands for. Another list, address, model, person or computer needs a new one."""
+    # Others can use the same folder. They have not seen the list.
+    who = [os.environ.get(key, "") for key in ("USERDOMAIN", "USERNAME", "USER", "COMPUTERNAME")]
+    return hashlib.sha256(json.dumps([who, url, model, INSTRUCTIONS, tables], ensure_ascii=False).encode("utf-8", "surrogatepass")).hexdigest()
 
 
-def _post(url, body, token):
-    import urllib.request  # noqa: PLC0415 - loaded only once the author has approved the list
+class _Line:
+    """The open connection, so that Cancel can close it under the thread that waits for an answer."""
+
+    def __init__(self):
+        self.stopped, self.socket = False, None
+
+    def opened(self, connection):
+        self.socket = connection.sock
+        if self.stopped:
+            self.stop()
+            raise OSError
+        # Connecting is quick or fails. An answer can take long.
+        self.socket.settimeout(SECONDS)
+
+    def stop(self):
+        self.stopped = True
+        if self.socket:
+            with contextlib.suppress(OSError):
+                self.socket.shutdown(socket.SHUT_RDWR)
+            with contextlib.suppress(OSError):
+                self.socket.close()
+
+
+def _post(url, body, token, line):
+    import http.client  # noqa: PLC0415 - loaded only once the author has approved the list
+    import ssl  # noqa: PLC0415
+    import urllib.request  # noqa: PLC0415
+
+    class Plain(http.client.HTTPConnection):
+        def connect(self):
+            super().connect()
+            line.opened(self)
+
+    class Safe(http.client.HTTPSConnection):
+        def connect(self):
+            super().connect()
+            line.opened(self)
+
+    class PlainHandler(urllib.request.HTTPHandler):
+        def http_open(self, request):
+            return self.do_open(Plain, request)
+
+    class SafeHandler(urllib.request.HTTPSHandler):
+        def https_open(self, request):
+            return self.do_open(Safe, request, context=ssl.create_default_context())
 
     class Stay(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *_):
@@ -117,8 +184,8 @@ def _post(url, body, token):
     if token:
         request.add_unredirected_header("Authorization", "Bearer " + token)
     # A service on this computer must not be reached through a proxy, which would see the token.
-    handlers = [Stay, urllib.request.ProxyHandler({})] if _here(urlsplit(url).hostname) else [Stay]
-    with urllib.request.build_opener(*handlers).open(request, timeout=SECONDS) as answer:
+    handlers = [Stay, PlainHandler, SafeHandler] + ([urllib.request.ProxyHandler({})] if _here(urlsplit(url).hostname) else [])
+    with urllib.request.build_opener(*handlers).open(request, timeout=CONNECTING) as answer:
         if answer.status != 200:
             raise OSError
         content = answer.read(MOST_BYTES + 1)
@@ -135,11 +202,11 @@ def ask(url, model, token, content, checkpoint=lambda: None):
     """Send one table and return the raw text of the answer. checkpoint raises when the author cancels."""
     body = json.dumps({"model": model, "stream": False, "messages": [
         {"role": "system", "content": INSTRUCTIONS}, {"role": "user", "content": content}]}).encode("utf-8", "replace")
-    result = {}
+    result, line = {}, _Line()
 
     def work():
         try:
-            result["content"] = _post(url, body, token)
+            result["content"] = _post(url, body, token, line)
         except Exception as error:  # noqa: BLE001 - its text can hold the address or the token, so only the status is kept
             result["status"] = getattr(error, "code", None)
 
@@ -147,11 +214,14 @@ def ask(url, model, token, content, checkpoint=lambda: None):
     thread = threading.Thread(target=work, daemon=True)
     thread.start()
     end = time.monotonic() + SECONDS
-    while thread.is_alive():
-        checkpoint()
-        if time.monotonic() > end:
-            raise Failed("The service did not answer in time.")
-        thread.join(0.2)
+    try:
+        while thread.is_alive():
+            checkpoint()
+            if time.monotonic() > end:
+                raise Failed("The service did not answer in time.")
+            thread.join(0.2)
+    finally:
+        line.stop()
     if "content" not in result:
         status = result.get("status")
         if isinstance(status, int) and 300 <= status < 400:
@@ -194,25 +264,23 @@ def read_answer(text, known, token=""):
     return {name: text for name, text in found.items() if text}
 
 
-_EMPTY = {"listed": "", "suggestions": {}}
+def _read(path):
+    """Return the file as this tool wrote it, or None for any other content."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, RecursionError):
+        return None
+    return doc if isinstance(doc, dict) and doc.get("format") == FORMAT and isinstance(doc.get("suggestions"), dict) else None
 
 
 def load(path):
     """Read the saved suggestions. A file that someone changed can only lose entries."""
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8-sig"))
-        entries = doc["suggestions"].items()
-        listed = doc.get("listed")
-    except (OSError, ValueError, LookupError, AttributeError, TypeError, RecursionError):
-        return dict(_EMPTY)
-    kept = {key: {"meaning": entry["meaning"], "ticket": entry["ticket"]} for key, entry in entries
+    doc = _read(path) or {"suggestions": {}}
+    kept = {key: {"meaning": entry["meaning"], "ticket": entry["ticket"]} for key, entry in doc["suggestions"].items()
             if isinstance(entry, dict) and isinstance(entry.get("ticket"), str) and isinstance(entry.get("meaning"), str)
             and meaning(entry["meaning"]) == entry["meaning"]}
-    return {"listed": listed if isinstance(listed, str) else "", "suggestions": kept}
+    return {"listed": str(doc.get("listed", "")), "suggestions": kept}
 
 
 def is_own(path):
-    try:
-        return "suggestions" in json.loads(path.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError, TypeError, RecursionError):
-        return False
+    return _read(path) is not None
