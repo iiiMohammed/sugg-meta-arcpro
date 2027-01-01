@@ -416,7 +416,8 @@ def check_ai(module, root):
         server.shutdown()
     assert len(requests) == 2 and all(key == "Bearer " + token for key, _ in requests)
     sent = json.dumps([content for _, content in requests])
-    assert MARKER not in sent and PERSON not in sent and "memo" in sent and "Palm" not in sent
+    # The earlier run found a private number in the values of the memo, so not even its name is sent.
+    assert MARKER not in sent and PERSON not in sent and "phase" in sent and "memo" not in sent and "Palm" not in sent
     saved = (root / "metadata" / "Park.suggestions").read_text(encoding="utf-8")
     assert token not in saved + str(events) and json.loads(saved)["suggestions"]["Visits/phase"]["meaning"] == "State of the gate"
     tool, args, inputs = form(module, root)
