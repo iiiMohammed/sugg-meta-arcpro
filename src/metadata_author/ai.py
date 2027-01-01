@@ -16,7 +16,8 @@ from . import mdgen
 FORMAT = "suggest-metadata suggestions 1"
 MOST_LETTERS = 120
 MOST_BYTES = 2_000_000
-SECONDS = 180
+# A local model that thinks first needs minutes for a wide table. Cancel works at any time.
+SECONDS = 600
 CONNECTING = 20
 
 INSTRUCTIONS = (
