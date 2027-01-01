@@ -1,0 +1,1372 @@
+{
+ "layers": {
+  "naturalearth-countries/Countries": {
+   "key": [
+    "NE_ID"
+   ],
+   "units": {
+    "GDP_MD": "million US dollars|USD million|million USD",
+    "LABEL_X": "degrees|°|deg",
+    "LABEL_Y": "degrees|°|deg"
+   },
+   "missing": {
+    "MAPCOLOR13": [
+     -99
+    ],
+    "WOE_ID": [
+     -99
+    ],
+    "WOE_ID_EH": [
+     -99
+    ],
+    "ADM0_A3_UN": [
+     -99
+    ],
+    "ADM0_A3_WB": [
+     -99
+    ],
+    "TINY": [
+     -99
+    ],
+    "HOMEPART": [
+     -99
+    ]
+   },
+   "meaning": {
+    "POP_EST": "population",
+    "POP_YEAR": "population.*year|year.*population",
+    "GDP_MD": "gdp|gross domestic",
+    "ISO_A2": "iso.*(2|two|alpha)",
+    "ISO_A3": "iso.*(3|three|alpha)",
+    "ISO_N3": "iso.*numeric",
+    "WB_A3": "world bank",
+    "FIPS_10": "fips",
+    "CONTINENT": "continent",
+    "INCOME_GRP": "income",
+    "SOVEREIGNT": "sovereign",
+    "NAME_AR": "arabic",
+    "NAME_ZH": "chinese",
+    "NAME_DE": "german",
+    "NAME_JA": "japanese",
+    "NAME_ID": "indonesian",
+    "NAME_HI": "hindi",
+    "NAME_KO": "korean",
+    "WIKIDATAID": "wikidata",
+    "ADM0_A3_AR": "argentin",
+    "ADM0_A3_TR": "turk(?!ish$)|türkiye",
+    "FCLASS_TR": "turk(?!ish$)|türkiye",
+    "ADM0_A3_ID": "indonesia",
+    "LABEL_X": "longitude|x coord",
+    "LABEL_Y": "latitude|y coord",
+    "REGION_UN": "united nations|\\bun\\b",
+    "MIN_ZOOM": "zoom"
+   }
+  },
+  "naturalearth-places/Places": {
+   "key": [
+    "NE_ID"
+   ],
+   "units": {
+    "LATITUDE": "degrees|°|deg",
+    "LONGITUDE": "degrees|°|deg"
+   },
+   "meaning": {
+    "POP_MAX": "population",
+    "POP_MIN": "population",
+    "ADM0NAME": "country|admin",
+    "ADM1NAME": "province|state|admin.*(1|first)",
+    "LATITUDE": "latitude",
+    "LONGITUDE": "longitude",
+    "TIMEZONE": "time ?zone",
+    "ADM0CAP": "capital",
+    "NAMEASCII": "ascii",
+    "SCALERANK": "rank|scale"
+   }
+  },
+  "naturalearth-rivers/Rivers": {
+   "key": [],
+   "meaning": {
+    "name_ar": "arabic",
+    "name_en": "english",
+    "name_id": "indonesian",
+    "name_el": "greek",
+    "name_sv": "swedish",
+    "name_vi": "vietnamese",
+    "name_zht": "chinese",
+    "min_zoom": "zoom",
+    "featurecla": "class|type"
+   }
+  },
+  "usgs-boundaries/Reserves": {
+   "key": [
+    "PERMANENT_IDENTIFIER"
+   ],
+   "units": {
+    "AREASQKM": "km²|km2"
+   },
+   "meaning": {
+    "AREASQKM": "area",
+    "FTYPE": "feature type",
+    "FCODE": "feature.*code",
+    "SOURCE_DATADESC": "source.*(desc|data)",
+    "LOADDATE": "load",
+    "DATA_SECURITY": "security|classification",
+    "OWNERORMANAGINGAGENCY": "agency|owner"
+   }
+  },
+  "usgs-boundaries/Process details": {
+   "key": [
+    "META_PROCESSID"
+   ],
+   "either": [
+    "ADDRESS",
+    "CONTACTVOICETELEPHONE",
+    "CONTACTEMAILADDRESS",
+    "CONTACTORGANIZATION",
+    "CONTACTURL",
+    "CONTACTINSTRUCTIONS"
+   ],
+   "meaning": {
+    "PROCESSDESCRIPTION": "process",
+    "PROCESSDATE": "process.*date|date.*process",
+    "DATASETCREDIT": "credit",
+    "POSTALCODE": "post|zip"
+   }
+  },
+  "usgs-hydrography/Flowlines": {
+   "key": [
+    "permanent_identifier"
+   ],
+   "units": {
+    "lengthkm": "km"
+   },
+   "meaning": {
+    "gnis_id": "geographic names|gnis",
+    "reachcode": "reach",
+    "ftype": "feature type",
+    "fcode": "feature.*code",
+    "fdate": "date",
+    "visibilityfilter": "visib|scale",
+    "lengthkm": "length",
+    "flowdir": "flow.*direction",
+    "wbarea_permanent_identifier": "water ?body",
+    "innetwork": "network"
+   }
+  },
+  "usgs-hydrography/Waterbodies": {
+   "key": [
+    "permanent_identifier"
+   ],
+   "units": {
+    "areasqkm": "km²|km2",
+    "elevation": "ft|feet"
+   },
+   "meaning": {
+    "gnis_id": "geographic names|gnis",
+    "reachcode": "reach",
+    "ftype": "feature type",
+    "fcode": "feature.*code",
+    "fdate": "date",
+    "visibilityfilter": "visib|scale",
+    "areasqkm": "area",
+    "elevation": "elevation"
+   }
+  },
+  "usgs-hydrography/Flowline attributes": {
+   "key": [
+    "permanent_identifier"
+   ],
+   "meaning": {
+    "streamlevel": "stream level",
+    "fdate": "date"
+   }
+  },
+  "usgs-hydrography/Feature codes": {
+   "key": [
+    "fcode"
+   ],
+   "meaning": {
+    "fcode": "feature.*code",
+    "hydrographiccategory": "hydrographic",
+    "description": "description"
+   }
+  },
+  "usgs-hydrography/Subwatersheds": {
+   "key": [
+    "tnmid"
+   ],
+   "units": {
+    "areaacres": "acre|acres|ac",
+    "areasqkm": "km²|km2",
+    "noncontributingareaacres": "acre|acres|ac",
+    "noncontributingareasqkm": "km²|km2"
+   },
+   "meaning": {
+    "huc12": "hydrologic unit",
+    "hutype": "hydrologic.*type",
+    "tohuc": "downstream|to.*hydrologic",
+    "areasqkm": "area",
+    "states": "state"
+   }
+  },
+  "usgs-transport/Roads": {
+   "key": [
+    "permanent_identifier"
+   ],
+   "meaning": {
+    "mtfcc_code": "feature class|mtfcc.*class|census",
+    "tnmfrc": "road class|functional",
+    "stco_fipscode": "county.*(fips|code)|fips.*county",
+    "interstate_a": "interstate",
+    "us_route": "us route|u\\.s\\. route",
+    "loaddate": "load"
+   }
+  },
+  "usgs-transport/Trails": {
+   "key": [
+    "permanentidentifier"
+   ],
+   "units": {
+    "lengthmiles": "mi|mile|miles",
+    "networklength": "mi|mile|miles"
+   },
+   "meaning": {
+    "bicycle": "bicycle",
+    "hikerpedestrian": "hik|pedestrian",
+    "OSVm": "snow",
+    "ohvover50inches": "50|vehicle",
+    "primarytrailmaintainer": "maintain",
+    "lengthmiles": "length"
+   }
+  },
+  "usgs-transport/Railways": {
+   "key": [
+    "permanent_identifier"
+   ],
+   "units": {
+    "lengthkm": "km"
+   },
+   "meaning": {
+    "railownercode": "owner",
+    "railusage": "usage|use",
+    "fcode": "feature.*code"
+   }
+  },
+  "usgs-names/Geographic names": {
+   "key": [
+    "feature_id"
+   ],
+   "units": {
+    "prim_lat_dec": "degrees|°|deg",
+    "prim_long_dec": "degrees|°|deg",
+    "source_lat_dec": "degrees|°|deg",
+    "source_long_dec": "degrees|°|deg"
+   },
+   "missing": {
+    "source_lat_dec": [
+     0.0
+    ],
+    "source_long_dec": [
+     0.0
+    ]
+   },
+   "dates": {
+    "date_created": "creation",
+    "date_edited": "revision"
+   },
+   "meaning": {
+    "feature_id": "feature",
+    "state_numeric": "state.*(code|fips|number)",
+    "county_numeric": "county.*(code|fips|number)",
+    "prim_lat_dec": "latitude",
+    "prim_long_dec": "longitude",
+    "prim_lat_dms": "latitude",
+    "bgn_date": "board|bgn.*date",
+    "map_name": "map"
+   }
+  },
+  "noaa-daily-weather/Daily weather": {
+   "key": [
+    "DATE"
+   ],
+   "units": {
+    "TEMP": "°F|F|degF|degrees Fahrenheit",
+    "DEWP": "°F|F|degF|degrees Fahrenheit",
+    "MAX": "°F|F|degF|degrees Fahrenheit",
+    "MIN": "°F|F|degF|degrees Fahrenheit",
+    "SLP": "mb|hPa|millibars",
+    "STP": "mb|hPa|millibars",
+    "VISIB": "mi|mile|miles",
+    "WDSP": "kn|kt|knots",
+    "MXSPD": "kn|kt|knots",
+    "GUST": "kn|kt|knots",
+    "PRCP": "in|inches",
+    "SNDP": "in|inches",
+    "ELEVATION": "m|metres|meters",
+    "LATITUDE": "degrees|°|deg",
+    "LONGITUDE": "degrees|°|deg"
+   },
+   "missing": {
+    "GUST": [
+     999.9
+    ],
+    "PRCP": [
+     99.99
+    ],
+    "SNDP": [
+     999.9
+    ]
+   },
+   "meaning": {
+    "TEMP": "temperature",
+    "DEWP": "dew ?point",
+    "SLP": "sea.level pressure",
+    "STP": "station pressure",
+    "VISIB": "visib",
+    "WDSP": "wind speed",
+    "MXSPD": "max.*wind",
+    "GUST": "gust",
+    "MAX": "max.*temp",
+    "MIN": "min.*temp",
+    "PRCP": "precip",
+    "SNDP": "snow depth",
+    "FRSHTT": "fog|weather|indicator",
+    "TEMP_ATTRIBUTES": "(number|count).*observation"
+   }
+  },
+  "noaa-climate-records/Climate records": {
+   "key": [
+    "ID",
+    "DATE",
+    "ELEMENT"
+   ],
+   "meaning": {
+    "ID": "station",
+    "ELEMENT": "element|variable|measured",
+    "DATA_VALUE": "value",
+    "M_FLAG": "measurement",
+    "Q_FLAG": "quality",
+    "S_FLAG": "source"
+   }
+  },
+  "noaa-stations/Weather stations": {
+   "key": [
+    "ID"
+   ],
+   "units": {
+    "LATITUDE": "degrees|°|deg",
+    "LONGITUDE": "degrees|°|deg",
+    "ELEVATION": "m|metres|meters"
+   },
+   "missing": {
+    "ELEVATION": [
+     -999.9
+    ]
+   },
+   "meaning": {
+    "ID": "station",
+    "ELEVATION": "elevation",
+    "GSN_FLAG": "gcos|surface network",
+    "HCN_CRN_FLAG": "network|climatology",
+    "WMO_ID": "world meteorological|wmo.*station"
+   }
+  },
+  "openaq-air/Air quality": {
+   "key": [
+    "sensors_id",
+    "datetime"
+   ],
+   "units": {
+    "lat": "degrees|°|deg",
+    "lon": "degrees|°|deg"
+   },
+   "missing": {
+    "value": [
+     -999.0
+    ]
+   },
+   "meaning": {
+    "parameter": "pollut|parameter|measured",
+    "value": "concentration|measured|value",
+    "sensors_id": "sensor",
+    "units": "unit",
+    "lat": "latitude",
+    "lon": "longitude"
+   }
+  },
+  "gtfs-transit/Agency": {
+   "key": [
+    "agency_id"
+   ],
+   "either": [
+    "agency_phone"
+   ],
+   "meaning": {
+    "agency_id": "agency",
+    "agency_timezone": "time ?zone",
+    "agency_lang": "language"
+   }
+  },
+  "gtfs-transit/Stops": {
+   "key": [
+    "stop_id"
+   ],
+   "units": {
+    "stop_lat": "degrees|°|deg",
+    "stop_lon": "degrees|°|deg"
+   },
+   "meaning": {
+    "stop_id": "stop",
+    "stop_lat": "latitude",
+    "stop_lon": "longitude",
+    "location_type": "type",
+    "wheelchair_boarding": "wheelchair",
+    "parent_station": "station"
+   }
+  },
+  "gtfs-transit/Routes": {
+   "key": [
+    "route_id"
+   ],
+   "meaning": {
+    "route_type": "transport|vehicle|mode|type",
+    "route_color": "colou?r",
+    "route_short_name": "short",
+    "route_id": "route"
+   }
+  },
+  "gtfs-transit/Trips": {
+   "key": [
+    "trip_id"
+   ],
+   "meaning": {
+    "direction_id": "direction",
+    "block_id": "block",
+    "shape_id": "shape",
+    "trip_headsign": "sign|destination",
+    "service_id": "service"
+   }
+  },
+  "gtfs-transit/Stop times": {
+   "key": [
+    "trip_id",
+    "stop_sequence"
+   ],
+   "meaning": {
+    "arrival_time": "arriv",
+    "departure_time": "depart",
+    "stop_sequence": "order|sequence",
+    "pickup_type": "pick",
+    "timepoint": "exact|time ?point"
+   }
+  },
+  "gtfs-transit/Calendar": {
+   "key": [
+    "service_id"
+   ],
+   "dates": {
+    "start_date": "validityBegins",
+    "end_date": "validityExpires"
+   },
+   "meaning": {
+    "start_date": "start|begin",
+    "end_date": "end",
+    "monday": "monday"
+   }
+  },
+  "google-buildings/Building points": {
+   "key": [
+    "full_plus_code"
+   ],
+   "units": {
+    "area_in_meters": "m²|m2",
+    "latitude": "degrees|°|deg",
+    "longitude": "degrees|°|deg"
+   },
+   "meaning": {
+    "area_in_meters": "area",
+    "confidence": "confidence",
+    "full_plus_code": "plus code"
+   }
+  },
+  "inaturalist-observers/Observers": {
+   "key": [
+    "observer_id"
+   ],
+   "personal": [
+    "login",
+    "name"
+   ],
+   "meaning": {
+    "observer_id": "observer"
+   }
+  },
+  "etalab-communes/Communes": {
+   "key": [
+    "code"
+   ],
+   "meaning": {
+    "code": "commune.*code|code.*commune",
+    "nom": "name",
+    "typeLiaison": "article|link",
+    "departement": "department",
+    "siren": "siren|business|register",
+    "population": "population",
+    "chefLieu": "seat|main town|capital",
+    "zone": "zone"
+   }
+  },
+  "overture-riyadh/Places": {
+   "key": [
+    "id"
+   ],
+   "either": [
+    "phone",
+    "email",
+    "website",
+    "address"
+   ],
+   "meaning": {
+    "confidence": "confidence",
+    "name_en": "english",
+    "operating_status": "operat",
+    "version": "version",
+    "category": "category"
+   }
+  },
+  "overture-riyadh/Divisions": {
+   "key": [
+    "id"
+   ],
+   "meaning": {
+    "name_ar": "arabic",
+    "name_en": "english",
+    "parent_division_id": "parent",
+    "population": "population",
+    "region": "region"
+   }
+  },
+  "overture-riyadh/Buildings": {
+   "key": [
+    "id"
+   ],
+   "units": {
+    "height": "m|metres|meters"
+   },
+   "meaning": {
+    "height": "height",
+    "num_floors": "floors|storeys",
+    "has_parts": "part"
+   }
+  },
+  "overture-riyadh/Road segments": {
+   "key": [
+    "id"
+   ],
+   "meaning": {
+    "class": "class|type",
+    "subclass": "class|type",
+    "name_en": "english"
+   }
+  },
+  "gbif-occurrences/Occurrences": {
+   "key": [
+    "gbifid"
+   ],
+   "personal": [
+    "recordedby",
+    "rightsholder"
+   ],
+   "units": {
+    "decimallatitude": "degrees|°|deg",
+    "decimallongitude": "degrees|°|deg",
+    "coordinateuncertaintyinmeters": "m|metres|meters",
+    "elevation": "m|metres|meters"
+   },
+   "missing": {
+    "lastinterpreted": [
+     "9999-12-31"
+    ]
+   },
+   "dates": {
+    "lastinterpreted": "revision"
+   },
+   "meaning": {
+    "gbifid": "gbif",
+    "datasetkey": "dataset",
+    "scientificname": "scientific",
+    "basisofrecord": "basis|record type",
+    "coordinateuncertaintyinmeters": "uncertain",
+    "decimallatitude": "latitude",
+    "taxonkey": "taxon",
+    "individualcount": "count|number",
+    "eventdate": "date"
+   }
+  },
+  "ookla-network/Network performance": {
+   "key": [
+    "quadkey"
+   ],
+   "units": {
+    "avg_d_kbps": "kbps|kbit/s",
+    "avg_u_kbps": "kbps|kbit/s",
+    "avg_lat_ms": "ms|milliseconds",
+    "avg_lat_down_ms": "ms|milliseconds",
+    "avg_lat_up_ms": "ms|milliseconds",
+    "tile_x": "degrees|°|deg",
+    "tile_y": "degrees|°|deg"
+   },
+   "meaning": {
+    "avg_d_kbps": "download",
+    "avg_u_kbps": "upload",
+    "avg_lat_ms": "latency",
+    "tests": "tests",
+    "devices": "devices",
+    "quadkey": "quad ?key|tile"
+   }
+  },
+  "esri-service-requests/Service requests": {
+   "key": [],
+   "personal": [
+    "name",
+    "phone",
+    "email"
+   ],
+   "missing": {},
+   "meaning": {
+    "requesttype": "problem|type",
+    "requestdate": "date",
+    "status": "status"
+   }
+  },
+  "esri-service-requests/Request comments": {
+   "key": [],
+   "meaning": {
+    "submitdt": "date",
+    "rank": "importance|rank"
+   }
+  },
+  "esri-damage/Residential damage": {
+   "key": [],
+   "personal": [
+    "inspemail",
+    "inspphone",
+    "firstname"
+   ],
+   "either": [
+    "inspectid",
+    "incidentnm",
+    "affil"
+   ],
+   "units": {
+    "strloss": "US dollars|USD|$",
+    "contloss": "US dollars|USD|$",
+    "deduct": "US dollars|USD|$",
+    "predisval": "US dollars|USD|$"
+   },
+   "dates": {
+    "lastupdate": "revision"
+   },
+   "meaning": {
+    "strloss": "loss.*structure|structure.*loss",
+    "typdamage": "damage",
+    "numoccup": "occupant",
+    "predisval": "value",
+    "primcause": "cause"
+   }
+  },
+  "esri-water/Hydrants": {
+   "key": [],
+   "personal": [
+    "lasteditor"
+   ],
+   "missing": {
+    "installdate": [
+     "1900-01-01"
+    ]
+   },
+   "dates": {
+    "lastupdate": "revision"
+   },
+   "meaning": {
+    "installdate": "install",
+    "lastservice": "service",
+    "maintby": "manage|maintain",
+    "operable": "operab"
+   }
+  },
+  "esri-water/Pumps": {
+   "key": [],
+   "units": {
+    "inletdiam": "in|inches",
+    "dischdiam": "in|inches",
+    "designgpm": "gpm|gal/min|gallons per minute",
+    "rotation": "degrees|°|deg"
+   },
+   "meaning": {
+    "inletdiam": "inlet",
+    "dischdiam": "discharge",
+    "designgpm": "design",
+    "pumptype": "pump"
+   }
+  },
+  "esri-water/Sampling stations": {
+   "key": [],
+   "personal": [
+    "lasteditor"
+   ],
+   "dates": {
+    "lastupdate": "revision"
+   },
+   "meaning": {
+    "stationid": "station"
+   }
+  },
+  "esri-water/Abandoned lines": {
+   "key": [],
+   "personal": [
+    "lasteditor"
+   ],
+   "units": {
+    "diameter": "in|inches"
+   },
+   "dates": {
+    "lastupdate": "revision"
+   },
+   "meaning": {
+    "abandate": "abandon",
+    "material": "material",
+    "diameter": "diameter"
+   }
+  },
+  "esri-oil-sands/Project points": {
+   "key": [
+    "osp_no"
+   ],
+   "meaning": {
+    "osp_no": "project",
+    "operator_name": "operator",
+    "os_area": "oil sands|area"
+   }
+  },
+  "esri-oil-sands/Project boundaries": {
+   "key": [
+    "osp_no"
+   ],
+   "meaning": {
+    "osp_no": "project",
+    "industry_type": "industry"
+   }
+  },
+  "esri-crime/Crime incidents": {
+   "key": [],
+   "meaning": {
+    "incidntnum": "incident",
+    "descript": "descri",
+    "pddistrict": "police|district",
+    "dayofweek": "day"
+   }
+  },
+  "esri-crime/Street incidents": {
+   "key": [],
+   "either": [
+    "address"
+   ],
+   "meaning": {
+    "req_id": "request",
+    "req_type": "request",
+    "req_date": "request"
+   }
+  },
+  "esri-earthquakes/Earthquakes": {
+   "key": [],
+   "units": {
+    "latitude": "degrees|°|deg",
+    "longitude": "degrees|°|deg",
+    "focal": "km",
+    "mill_damages": "million US dollars|USD million|million USD"
+   },
+   "meaning": {
+    "mo": "month",
+    "dy": "day",
+    "hr": "hour",
+    "mn": "minute",
+    "tsu": "tsunami",
+    "focal": "depth",
+    "magnitude": "magnitude",
+    "mmi_int": "intensity|mercalli",
+    "mill_damages": "damage.*million|million.*damage",
+    "num_houses_dest": "houses.*destroyed|destroyed.*houses",
+    "num_houses_dam": "houses.*damaged|damaged.*houses"
+   }
+  },
+  "esri-parcels/Parcels": {
+   "key": [
+    "parcel_id"
+   ],
+   "personal": [
+    "owner_name"
+   ],
+   "either": [
+    "owner_perc",
+    "own_id",
+    "elemaddr"
+   ],
+   "units": {
+    "shape_star": "m²|m2|ft²|sq ft",
+    "shape_stle": "m|ft"
+   },
+   "meaning": {
+    "landuse_co": "land ?use",
+    "elemaddr": "address",
+    "deed_date": "deed",
+    "own_id": "owner"
+   }
+  },
+  "esri-facilities/Emergency facilities": {
+   "key": [],
+   "personal": [
+    "pocname",
+    "pocemail",
+    "pocphone"
+   ],
+   "missing": {
+    "closeddate": [
+     "1970-01-01"
+    ],
+    "lastupdate": [
+     "1970-01-01"
+    ]
+   },
+   "dates": {
+    "lastupdate": "revision"
+   },
+   "meaning": {
+    "facname": "name",
+    "capacity": "capacity",
+    "opsstatus": "operational",
+    "hoursoper": "hours",
+    "curcapacity": "capacity"
+   }
+  },
+  "esri-safety/Safety incidents": {
+   "key": [],
+   "either": [
+    "job_title"
+   ],
+   "meaning": {
+    "hazard_date": "date|occur",
+    "severity": "severity",
+    "number_injuries": "injur"
+   }
+  },
+  "esri-geology/Fault measurements": {
+   "key": [],
+   "personal": [
+    "emp_id"
+   ],
+   "units": {
+    "strike": "degrees|°|deg",
+    "dip": "degrees|°|deg"
+   },
+   "meaning": {
+    "strike": "strike",
+    "dip": "dip",
+    "method_measure": "method",
+    "fault_basis": "basis"
+   }
+  },
+  "esri-geology/Fault lines": {
+   "key": [],
+   "personal": [
+    "emp_id"
+   ],
+   "meaning": {
+    "fault_type": "fault",
+    "measurement_method": "method"
+   }
+  },
+  "esri-wildfire/Wildfire points": {
+   "key": [],
+   "units": {
+    "rotation": "degrees|°|deg"
+   },
+   "dates": {
+    "created_date": "creation",
+    "last_edited_date": "revision"
+   },
+   "meaning": {
+    "eventdate": "date",
+    "eventtype": "type",
+    "last_edited_date": "edit"
+   }
+  },
+  "esri-census/States": {
+   "key": [
+    "STATE_FIPS"
+   ],
+   "units": {
+    "SQMI": "mi²|sq mi|square miles|mi2",
+    "POP00_SQMI": "people/mi²|per square mile|persons per square mile",
+    "POP07_SQMI": "people/mi²|per square mile|persons per square mile",
+    "MED_AGE": "years|yr",
+    "MED_AGE_M": "years|yr",
+    "MED_AGE_F": "years|yr",
+    "AVG_SIZE97": "acres|acre|ac",
+    "CROP_ACR97": "acres|acre|ac",
+    "AVG_SALE97": "thousand US dollars|USD thousand"
+   },
+   "missing": {
+    "NO_FARMS97": [
+     -99.0
+    ],
+    "AVG_SIZE97": [
+     -99.0
+    ],
+    "CROP_ACR97": [
+     -99.0
+    ],
+    "AVG_SALE97": [
+     -99.0
+    ]
+   },
+   "meaning": {
+    "POP2000": "population.*2000|2000.*population",
+    "POP00_SQMI": "density|per square mile",
+    "AMERI_ES": "american indian|native",
+    "HAWN_PI": "hawaiian|pacific",
+    "MULT_RACE": "multi|two or more",
+    "AGE_UNDER5": "under (5|five)",
+    "AGE_65_UP": "65",
+    "MED_AGE": "median age",
+    "MED_AGE_M": "median age.*(male|men)",
+    "AVE_HH_SZ": "household size|size.*household",
+    "HSEHLD_1_M": "household",
+    "MARHH_CHD": "married",
+    "FHH_CHILD": "female|mother",
+    "HSE_UNITS": "housing units",
+    "RENTER_OCC": "renter",
+    "CROP_ACR97": "crop",
+    "SQMI": "area"
+   }
+  },
+  "esri-hurricanes/Hurricane tracks": {
+   "key": [],
+   "units": {
+    "LAT": "degrees|°|deg",
+    "LONG": "degrees|°|deg",
+    "WIND_KTS": "kn|kt|knots",
+    "PRESSURE": "mb|hPa|millibars"
+   },
+   "meaning": {
+    "WIND_KTS": "wind",
+    "PRESSURE": "pressure",
+    "CAT": "category",
+    "BTID": "best track|storm|track",
+    "IN_EPAC": "pacific",
+    "LAT": "latitude",
+    "LONG": "longitude",
+    "AD_TIME": "time"
+   }
+  },
+  "esri-covid/State cases": {
+   "key": [
+    "state",
+    "date"
+   ],
+   "meaning": {
+    "cases": "cases",
+    "new_cases_7day_avg": "(7|seven).?day|average",
+    "deaths": "deaths",
+    "new_deaths": "new"
+   }
+  },
+  "esri-pools/Parcels without permit": {
+   "key": [
+    "apn"
+   ],
+   "either": [
+    "address"
+   ],
+   "meaning": {
+    "apn": "parcel number|assessor",
+    "has_pool": "pool",
+    "pool_permit": "permit"
+   }
+  },
+  "hdx-saudi-boundaries/Regions": {
+   "key": [
+    "adm1_pcode"
+   ],
+   "units": {
+    "area_sqkm": "km²|km2"
+   },
+   "dates": {
+    "updated": "revision",
+    "valid_from": "validityBegins"
+   },
+   "meaning": {
+    "adm1_pcode": "code.*level 1|level 1.*code",
+    "adm1_name": "name.*level 1|level 1.*name",
+    "adm0_name": "level 0|country",
+    "area_sqkm": "area",
+    "version": "version|release",
+    "lang": "language",
+    "level": "level|tier",
+    "valid_from": "effect|valid"
+   }
+  },
+  "hdx-saudi-boundaries/Governorates": {
+   "key": [
+    "adm2_pcode"
+   ],
+   "units": {
+    "area_sqkm": "km²|km2"
+   },
+   "dates": {
+    "updated": "revision",
+    "valid_from": "validityBegins"
+   },
+   "meaning": {
+    "adm2_pcode": "code.*level 2|level 2.*code",
+    "adm2_name": "name.*level 2|level 2.*name",
+    "adm1_pcode": "code.*level 1|level 1.*code",
+    "adm2_srcid": "original|source"
+   }
+  },
+  "eurostat-nuts/NUTS regions": {
+   "key": [
+    "NUTS_ID"
+   ],
+   "units": {
+    "LAT": "degrees|°|deg",
+    "LON": "degrees|°|deg"
+   },
+   "meaning": {
+    "NUTS_ID": "nuts|statistical",
+    "LEVL_CODE": "level",
+    "CNTR_CODE": "country",
+    "NAME_LATN": "latin",
+    "MOUNT_TYPE": "mountain",
+    "URBN_TYPE": "urban",
+    "COAST_TYPE": "coast",
+    "CAPT": "capital",
+    "EFTA_STAT": "efta|free trade",
+    "NAME_GERM": "german",
+    "ISO3_CODE": "iso"
+   }
+  },
+  "census-tracts/Census tracts": {
+   "key": [
+    "GEOID"
+   ],
+   "units": {
+    "ALAND": "m²|m2",
+    "AWATER": "m²|m2"
+   },
+   "meaning": {
+    "STATEFP": "state",
+    "COUNTYFP": "county",
+    "TRACTCE": "tract",
+    "GEOID": "identifier|geoid.*",
+    "ALAND": "land",
+    "AWATER": "water",
+    "LSAD": "legal|statistical",
+    "STUSPS": "postal|abbrev"
+   }
+  },
+  "nyc-trees/Street trees": {
+   "key": [
+    "tree_id"
+   ],
+   "either": [
+    "address"
+   ],
+   "units": {
+    "tree_dbh": "in|inches",
+    "stump_diam": "in|inches",
+    "latitude": "degrees|°|deg",
+    "longitude": "degrees|°|deg",
+    "x_sp": "ft|feet|US survey feet",
+    "y_sp": "ft|feet|US survey feet"
+   },
+   "dates": {},
+   "meaning": {
+    "tree_dbh": "diameter",
+    "curb_loc": "curb",
+    "spc_latin": "scientific|latin",
+    "spc_common": "common",
+    "nta": "neighbou?rhood",
+    "bbl": "borough.*lot|tax lot",
+    "bin": "building",
+    "brch_light": "branch",
+    "cb_num": "community board",
+    "boroname": "borough"
+   }
+  },
+  "usgs-earthquakes/Earthquakes": {
+   "key": [
+    "id"
+   ],
+   "units": {
+    "latitude": "degrees|°|deg",
+    "longitude": "degrees|°|deg",
+    "depth": "km",
+    "gap": "degrees|°|deg",
+    "dmin": "degrees|°|deg",
+    "rms": "s|sec|seconds",
+    "horizontalError": "km",
+    "depthError": "km"
+   },
+   "dates": {
+    "updated": "revision"
+   },
+   "meaning": {
+    "mag": "magnitude",
+    "magType": "magnitude",
+    "nst": "stations",
+    "gap": "azimuth",
+    "dmin": "distance",
+    "rms": "root.mean|residual",
+    "net": "network",
+    "depth": "depth",
+    "horizontalError": "horizontal|uncertain"
+   }
+  },
+  "gadm-saudi/Provinces": {
+   "key": [
+    "GID_1"
+   ],
+   "missing": {
+    "CC_1": [
+     "NA"
+    ],
+    "ISO_1": [
+     "NA"
+    ]
+   },
+   "meaning": {
+    "NL_NAME_1": "local|native|non.latin",
+    "VARNAME_1": "variant|alternat",
+    "ENGTYPE_1": "english",
+    "HASC_1": "hierarch|hasc.*code",
+    "ISO_1": "iso",
+    "GID_0": "country"
+   }
+  },
+  "geonames-qatar/Place names": {
+   "key": [
+    "geonameid"
+   ],
+   "units": {
+    "latitude": "degrees|°|deg",
+    "longitude": "degrees|°|deg",
+    "dem": "m|metres|meters"
+   },
+   "missing": {
+    "dem": [
+     -9999
+    ]
+   },
+   "dates": {
+    "modification_date": "revision"
+   },
+   "meaning": {
+    "geonameid": "geonames|identifier|key",
+    "asciiname": "ascii",
+    "alternatenames": "alternat",
+    "feature_class": "feature",
+    "dem": "elevation",
+    "admin1_code": "admin|first",
+    "timezone": "time ?zone"
+   }
+  },
+  "pdok-provinces/Provinces": {
+   "key": [
+    "statcode"
+   ],
+   "meaning": {
+    "statcode": "statistic|code",
+    "statnaam": "name",
+    "rubriek": "category|type|section",
+    "jrstatcode": "year"
+   }
+  },
+  "ibge-municipalities/Municipalities": {
+   "key": [
+    "municipio_id"
+   ],
+   "meaning": {
+    "municipio_id": "municipal",
+    "municipio_nome": "municipal.*name|name.*municipal",
+    "UF_sigla": "state.*(abbrev|code)|abbrev.*state",
+    "UF_nome": "state",
+    "mesorregiao_nome": "meso",
+    "regiao_nome": "region"
+   }
+  },
+  "opendatasoft-countries/World boundaries": {
+   "key": [],
+   "meaning": {
+    "iso3": "iso|three.letter",
+    "status": "status",
+    "iso_3166_1_alpha_2_codes": "iso.*(2|two|alpha)",
+    "french_short": "french",
+    "continent": "continent"
+   }
+  },
+  "ban-addresses/Addresses": {
+   "key": [
+    "id"
+   ],
+   "either": [
+    "id",
+    "numero",
+    "rep",
+    "nom_voie",
+    "nom_afnor"
+   ],
+   "units": {
+    "lon": "degrees|°|deg",
+    "lat": "degrees|°|deg",
+    "x": "m|metres|meters",
+    "y": "m|metres|meters"
+   },
+   "meaning": {
+    "code_postal": "post",
+    "code_insee": "insee|municipal|commune",
+    "nom_commune": "commune|municipal",
+    "type_position": "position",
+    "lon": "longitude",
+    "lat": "latitude",
+    "certification_commune": "certif",
+    "numero": "number"
+   }
+  },
+  "hydrosheds-basins/Basins": {
+   "key": [
+    "HYBAS_ID"
+   ],
+   "units": {
+    "SUB_AREA": "km²|km2",
+    "UP_AREA": "km²|km2",
+    "DIST_SINK": "km",
+    "DIST_MAIN": "km"
+   },
+   "meaning": {
+    "HYBAS_ID": "basin",
+    "NEXT_DOWN": "downstream",
+    "MAIN_BAS": "main|outlet",
+    "SUB_AREA": "area",
+    "UP_AREA": "upstream|upslope|total",
+    "PFAF_ID": "pfafstetter",
+    "ENDO": "endorheic|inland",
+    "ORDER": "order",
+    "DIST_SINK": "distance"
+   }
+  },
+  "qatar-wells/Wells": {
+   "key": [],
+   "missing": {
+    "value": [
+     "N/A"
+    ]
+   },
+   "meaning": {
+    "salinity_class": "salin",
+    "measure": "measure",
+    "lshhr": "month",
+    "lmqys": "measure",
+    "fy_lmlwh": "salin"
+   }
+  },
+  "qatar-accidents/Accidents": {
+   "key": [],
+   "meaning": {
+    "lshhr": "month",
+    "gender_ar": "arabic",
+    "number_of_people": "number|people",
+    "result_of_the_accident_ar": "arabic"
+   }
+  }
+ },
+ "relationships": [
+  {
+   "source": "usgs-hydrography",
+   "from": "Flowline attributes",
+   "from_field": "permanent_identifier",
+   "to": "Flowlines",
+   "to_field": "permanent_identifier"
+  },
+  {
+   "source": "usgs-hydrography",
+   "from": "Flowlines",
+   "from_field": "fcode",
+   "to": "Feature codes",
+   "to_field": "fcode"
+  },
+  {
+   "source": "usgs-hydrography",
+   "from": "Waterbodies",
+   "from_field": "fcode",
+   "to": "Feature codes",
+   "to_field": "fcode"
+  },
+  {
+   "source": "gtfs-transit",
+   "from": "Trips",
+   "from_field": "route_id",
+   "to": "Routes",
+   "to_field": "route_id"
+  },
+  {
+   "source": "gtfs-transit",
+   "from": "Trips",
+   "from_field": "service_id",
+   "to": "Calendar",
+   "to_field": "service_id"
+  },
+  {
+   "source": "gtfs-transit",
+   "from": "Stop times",
+   "from_field": "trip_id",
+   "to": "Trips",
+   "to_field": "trip_id"
+  },
+  {
+   "source": "gtfs-transit",
+   "from": "Stop times",
+   "from_field": "stop_id",
+   "to": "Stops",
+   "to_field": "stop_id"
+  },
+  {
+   "source": "gtfs-transit",
+   "from": "Routes",
+   "from_field": "agency_id",
+   "to": "Agency",
+   "to_field": "agency_id"
+  },
+  {
+   "source": "esri-service-requests",
+   "from": "Request comments",
+   "from_field": "requestid",
+   "to": "Service requests",
+   "to_field": "requestid"
+  },
+  {
+   "source": "hdx-saudi-boundaries",
+   "from": "Governorates",
+   "from_field": "adm1_pcode",
+   "to": "Regions",
+   "to_field": "adm1_pcode"
+  },
+  {
+   "source": "esri-oil-sands",
+   "from": "Project boundaries",
+   "from_field": "osp_no",
+   "to": "Project points",
+   "to_field": "osp_no"
+  }
+ ]
+}

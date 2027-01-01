@@ -1,0 +1,1080 @@
+{
+ "note": "Small samples only. Values that identify people are replaced by collect.py before storage.",
+ "sources": [
+  {
+   "id": "naturalearth-countries",
+   "publisher": "Natural Earth",
+   "title": "Countries, 1:110m",
+   "reader": "ogr",
+   "url": "https://naturalearth.s3.amazonaws.com/110m_cultural/ne_110m_admin_0_countries.zip",
+   "licence": "Public domain",
+   "layers": [
+    {
+     "name": "Countries"
+    }
+   ]
+  },
+  {
+   "id": "naturalearth-places",
+   "publisher": "Natural Earth",
+   "title": "Populated places, 1:110m",
+   "reader": "ogr",
+   "url": "https://naturalearth.s3.amazonaws.com/110m_cultural/ne_110m_populated_places.zip",
+   "licence": "Public domain",
+   "layers": [
+    {
+     "name": "Places"
+    }
+   ]
+  },
+  {
+   "id": "naturalearth-rivers",
+   "publisher": "Natural Earth",
+   "title": "Rivers and lake centrelines, 1:110m",
+   "reader": "ogr",
+   "url": "https://naturalearth.s3.amazonaws.com/110m_physical/ne_110m_rivers_lake_centerlines.zip",
+   "licence": "Public domain",
+   "layers": [
+    {
+     "name": "Rivers"
+    }
+   ]
+  },
+  {
+   "id": "usgs-boundaries",
+   "publisher": "USGS National Map",
+   "title": "Governmental units, District of Columbia",
+   "reader": "ogr",
+   "suffix": ".gdb",
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/GovtUnit/GDB/GOVTUNIT_District_of_Columbia_State_GDB.zip",
+   "licence": "Public domain (US Government)",
+   "layers": [
+    {
+     "layer": "GU_Reserve",
+     "name": "Reserves"
+    },
+    {
+     "layer": "Meta_ProcessDetail",
+     "name": "Process details"
+    }
+   ]
+  },
+  {
+   "id": "usgs-hydrography",
+   "publisher": "USGS National Map",
+   "title": "National Hydrography Dataset, subbasin 02040103",
+   "reader": "ogr",
+   "suffix": ".gdb",
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Hydrography/NHD/HU8/GDB/NHD_H_02040103_HU8_GDB.zip",
+   "licence": "Public domain (US Government)",
+   "layers": [
+    {
+     "layer": "NHDFlowline",
+     "name": "Flowlines"
+    },
+    {
+     "layer": "NHDWaterbody",
+     "name": "Waterbodies"
+    },
+    {
+     "layer": "NHDFlowlineVAA",
+     "name": "Flowline attributes"
+    },
+    {
+     "layer": "NHDFCode",
+     "name": "Feature codes"
+    },
+    {
+     "layer": "WBDHU12",
+     "name": "Subwatersheds"
+    }
+   ]
+  },
+  {
+   "id": "usgs-transport",
+   "publisher": "USGS National Map",
+   "title": "Transportation, District of Columbia",
+   "reader": "ogr",
+   "suffix": ".gdb",
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Tran/GDB/TRAN_District_of_Columbia_State_GDB.zip",
+   "licence": "Public domain (US Government)",
+   "layers": [
+    {
+     "layer": "Trans_RoadSegment",
+     "name": "Roads"
+    },
+    {
+     "layer": "Trans_TrailSegment",
+     "name": "Trails"
+    },
+    {
+     "layer": "Trans_RailFeature",
+     "name": "Railways"
+    }
+   ]
+  },
+  {
+   "id": "usgs-names",
+   "publisher": "USGS Geographic Names",
+   "title": "Domestic names, District of Columbia",
+   "reader": "delimited",
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/DomesticNames/DomesticNames_DC_Text.zip",
+   "licence": "Public domain (US Government)",
+   "layers": [
+    {
+     "name": "Geographic names",
+     "member": "Text/DomesticNames_DC.txt",
+     "delimiter": "|",
+     "dates": {
+      "date_created": "%m/%d/%Y",
+      "date_edited": "%m/%d/%Y"
+     },
+     "geometry": "points"
+    }
+   ]
+  },
+  {
+   "id": "noaa-daily-weather",
+   "publisher": "NOAA",
+   "title": "Global Surface Summary of the Day, station 40437, 2023",
+   "reader": "delimited",
+   "url": "https://noaa-gsod-pds.s3.amazonaws.com/2023/40437099999.csv",
+   "licence": "Public domain (US Government)",
+   "layers": [
+    {
+     "name": "Daily weather",
+     "dates": {
+      "DATE": "iso"
+     },
+     "text": [
+      "STATION"
+     ],
+     "geometry": "points"
+    }
+   ]
+  },
+  {
+   "id": "noaa-climate-records",
+   "publisher": "NOAA",
+   "title": "Global Historical Climatology Network, Riyadh station",
+   "reader": "delimited",
+   "url": "https://noaa-ghcn-pds.s3.amazonaws.com/csv/by_station/SA000040438.csv",
+   "licence": "Public domain (US Government)",
+   "layers": [
+    {
+     "name": "Climate records",
+     "dates": {
+      "DATE": "%Y%m%d"
+     }
+    }
+   ]
+  },
+  {
+   "id": "noaa-stations",
+   "publisher": "NOAA",
+   "title": "Global Historical Climatology Network station list",
+   "reader": "delimited",
+   "url": "https://noaa-ghcn-pds.s3.amazonaws.com/ghcnd-stations.txt",
+   "licence": "Public domain (US Government)",
+   "layers": [
+    {
+     "name": "Weather stations",
+     "geometry": "points",
+     "text": [
+      "WMO_ID"
+     ],
+     "fixed": [
+      [
+       "ID",
+       1,
+       11
+      ],
+      [
+       "LATITUDE",
+       13,
+       20
+      ],
+      [
+       "LONGITUDE",
+       22,
+       30
+      ],
+      [
+       "ELEVATION",
+       32,
+       37
+      ],
+      [
+       "STATE",
+       39,
+       40
+      ],
+      [
+       "NAME",
+       42,
+       71
+      ],
+      [
+       "GSN_FLAG",
+       73,
+       75
+      ],
+      [
+       "HCN_CRN_FLAG",
+       77,
+       79
+      ],
+      [
+       "WMO_ID",
+       81,
+       85
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "openaq-air",
+   "publisher": "OpenAQ",
+   "title": "Air quality measurements, location 100",
+   "reader": "delimited",
+   "url": "https://openaq-data-archive.s3.amazonaws.com/records/csv.gz/locationid=100/year=2023/month=01/location-100-20230101.csv.gz",
+   "licence": "Varies by provider, listed by OpenAQ",
+   "layers": [
+    {
+     "name": "Air quality",
+     "dates": {
+      "datetime": "iso"
+     },
+     "geometry": "points"
+    }
+   ]
+  },
+  {
+   "id": "gtfs-transit",
+   "publisher": "Mobility Database",
+   "title": "Canberra Metro timetable (GTFS)",
+   "reader": "delimited",
+   "url": "https://storage.googleapis.com/mdb-latest/au-australian-capital-territory-canberra-metro-operations-gtfs-935.zip",
+   "licence": "CC BY 4.0",
+   "layers": [
+    {
+     "name": "Agency",
+     "member": "agency.txt"
+    },
+    {
+     "name": "Stops",
+     "member": "stops.txt",
+     "geometry": "points"
+    },
+    {
+     "name": "Routes",
+     "member": "routes.txt"
+    },
+    {
+     "name": "Trips",
+     "member": "trips.txt"
+    },
+    {
+     "name": "Stop times",
+     "member": "stop_times.txt"
+    },
+    {
+     "name": "Calendar",
+     "member": "calendar.txt",
+     "dates": {
+      "start_date": "%Y%m%d",
+      "end_date": "%Y%m%d"
+     }
+    }
+   ]
+  },
+  {
+   "id": "google-buildings",
+   "publisher": "Google Open Buildings",
+   "title": "Building centroids, one tile",
+   "reader": "delimited",
+   "url": "https://storage.googleapis.com/open-buildings-data/v3/points_s2_level_4_gzip/32b_buildings.csv.gz",
+   "licence": "CC BY 4.0 or ODbL 1.0",
+   "layers": [
+    {
+     "name": "Building points",
+     "geometry": "points",
+     "skip": [
+      "geometry"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "inaturalist-observers",
+   "publisher": "iNaturalist",
+   "title": "Observers",
+   "reader": "delimited",
+   "first_bytes": 400000,
+   "url": "https://inaturalist-open-data.s3.amazonaws.com/observers.csv.gz",
+   "licence": "iNaturalist open data terms",
+   "layers": [
+    {
+     "name": "Observers",
+     "delimiter": "\t",
+     "disguise": {
+      "login": "login",
+      "name": "name"
+     }
+    }
+   ]
+  },
+  {
+   "id": "etalab-communes",
+   "publisher": "Etalab",
+   "title": "French communes",
+   "reader": "listing",
+   "url": "https://registry.npmjs.org/@etalab/decoupage-administratif/-/decoupage-administratif-6.1.0.tgz",
+   "licence": "Etalab Open Licence 2.0",
+   "layers": [
+    {
+     "name": "Communes",
+     "member": "package/data/communes.json"
+    }
+   ]
+  },
+  {
+   "id": "overture-riyadh",
+   "publisher": "Overture Maps",
+   "title": "Places, divisions, buildings and roads, Riyadh and Saudi Arabia",
+   "reader": "parquet",
+   "region": "us-west-2",
+   "bucket": "overturemaps-us-west-2",
+   "licence": "CDLA Permissive 2.0 and ODbL 1.0",
+   "layers": [
+    {
+     "name": "Places",
+     "path": "release/2026-12-16.0/theme=places/type=place/",
+     "bbox": [
+      46.65,
+      24.68,
+      46.72,
+      24.74
+     ],
+     "geometry": "points",
+     "disguise": {
+      "phone": "phone",
+      "email": "email",
+      "website": "website",
+      "address": "address"
+     },
+     "columns": {
+      "id": "id",
+      "name": "names.primary",
+      "name_en": "names.common.en",
+      "category": "basic_category",
+      "confidence": "confidence",
+      "phone": "phones.0",
+      "email": "emails.0",
+      "website": "websites.0",
+      "address": "addresses.0.freeform",
+      "locality": "addresses.0.locality",
+      "country": "addresses.0.country",
+      "operating_status": "operating_status",
+      "version": "version"
+     }
+    },
+    {
+     "name": "Divisions",
+     "path": "release/2026-12-16.0/theme=divisions/type=division/",
+     "where": {
+      "country": "SA"
+     },
+     "geometry": "points",
+     "columns": {
+      "id": "id",
+      "name": "names.primary",
+      "name_ar": "names.common.ar",
+      "name_en": "names.common.en",
+      "subtype": "subtype",
+      "class": "class",
+      "country": "country",
+      "region": "region",
+      "population": "population",
+      "parent_division_id": "parent_division_id",
+      "version": "version"
+     }
+    },
+    {
+     "name": "Buildings",
+     "path": "release/2026-12-16.0/theme=buildings/type=building/",
+     "bbox": [
+      46.67,
+      24.7,
+      46.69,
+      24.72
+     ],
+     "geometry": "polygons",
+     "columns": {
+      "id": "id",
+      "subtype": "subtype",
+      "class": "class",
+      "height": "height",
+      "num_floors": "num_floors",
+      "level": "level",
+      "has_parts": "has_parts",
+      "roof_shape": "roof_shape",
+      "version": "version"
+     }
+    },
+    {
+     "name": "Road segments",
+     "path": "release/2026-12-16.0/theme=transportation/type=segment/",
+     "bbox": [
+      46.67,
+      24.7,
+      46.69,
+      24.72
+     ],
+     "geometry": "lines",
+     "columns": {
+      "id": "id",
+      "name": "names.primary",
+      "name_en": "names.common.en",
+      "subtype": "subtype",
+      "class": "class",
+      "subclass": "subclass",
+      "version": "version"
+     }
+    }
+   ]
+  },
+  {
+   "id": "gbif-occurrences",
+   "publisher": "GBIF",
+   "title": "Species occurrences",
+   "reader": "parquet",
+   "region": "us-east-1",
+   "bucket": "gbif-open-data-us-east-1",
+   "licence": "CC0, CC BY and CC BY-NC by record",
+   "layers": [
+    {
+     "name": "Occurrences",
+     "path": "occurrence/2026-12-01/occurrence.parquet/000003",
+     "geometry": "points",
+     "disguise": {
+      "recordedby": "name",
+      "identifiedby": "name",
+      "rightsholder": "name"
+     },
+     "columns": {
+      "gbifid": "gbifid",
+      "datasetkey": "datasetkey",
+      "occurrenceid": "occurrenceid",
+      "kingdom": "kingdom",
+      "phylum": "phylum",
+      "class": "class",
+      "family": "family",
+      "genus": "genus",
+      "species": "species",
+      "scientificname": "scientificname",
+      "countrycode": "countrycode",
+      "locality": "locality",
+      "stateprovince": "stateprovince",
+      "occurrencestatus": "occurrencestatus",
+      "individualcount": "individualcount",
+      "decimallatitude": "decimallatitude",
+      "decimallongitude": "decimallongitude",
+      "coordinateuncertaintyinmeters": "coordinateuncertaintyinmeters",
+      "elevation": "elevation",
+      "depth": "depth",
+      "eventdate": "eventdate",
+      "day": "day",
+      "month": "month",
+      "year": "year",
+      "taxonkey": "taxonkey",
+      "basisofrecord": "basisofrecord",
+      "institutioncode": "institutioncode",
+      "collectioncode": "collectioncode",
+      "catalognumber": "catalognumber",
+      "identifiedby": "identifiedby",
+      "license": "license",
+      "rightsholder": "rightsholder",
+      "recordedby": "recordedby",
+      "lastinterpreted": "lastinterpreted"
+     }
+    }
+   ]
+  },
+  {
+   "id": "ookla-network",
+   "publisher": "Ookla Open Data",
+   "title": "Mobile network performance tiles",
+   "reader": "parquet",
+   "region": "us-west-2",
+   "bucket": "ookla-open-data",
+   "licence": "CC BY-NC-SA 4.0",
+   "layers": [
+    {
+     "name": "Network performance",
+     "path": "parquet/performance/type=mobile/year=2026/quarter=3/2026-07-01_performance_mobile_tiles.parquet",
+     "geometry": "polygons",
+     "columns": {
+      "quadkey": "quadkey",
+      "tile_x": "tile_x",
+      "tile_y": "tile_y",
+      "avg_d_kbps": "avg_d_kbps",
+      "avg_u_kbps": "avg_u_kbps",
+      "avg_lat_ms": "avg_lat_ms",
+      "avg_lat_down_ms": "avg_lat_down_ms",
+      "avg_lat_up_ms": "avg_lat_up_ms",
+      "tests": "tests",
+      "devices": "devices"
+     }
+    }
+   ]
+  },
+  {
+   "id": "esri-service-requests",
+   "publisher": "Esri sample server",
+   "title": "Service requests with a related comments table",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/ServiceRequest/FeatureServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 0,
+     "name": "Service requests",
+     "disguise": {
+      "name": "name",
+      "phone": "phone",
+      "email": "email",
+      "comments": "text"
+     }
+    },
+    {
+     "layer": 1,
+     "name": "Request comments",
+     "disguise": {
+      "comments": "text"
+     }
+    }
+   ]
+  },
+  {
+   "id": "esri-damage",
+   "publisher": "Esri sample server",
+   "title": "Residential damage inspections",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/DamageAssessment/FeatureServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 0,
+     "name": "Residential damage",
+     "disguise": {
+      "inspector": "name",
+      "inspemail": "email",
+      "inspphone": "phone",
+      "firstname": "given",
+      "lastname": "family",
+      "fulladdr": "address",
+      "homephone": "phone",
+      "workphone": "phone",
+      "cellphone": "phone",
+      "email": "email",
+      "sms": "phone",
+      "comments": "text",
+      "lasteditor": "login"
+     }
+    }
+   ]
+  },
+  {
+   "id": "esri-water",
+   "publisher": "Esri sample server",
+   "title": "Water utility network",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/Water_Network/FeatureServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 8,
+     "name": "Hydrants",
+     "disguise": {
+      "lasteditor": "login"
+     }
+    },
+    {
+     "layer": 9,
+     "name": "Pumps",
+     "disguise": {
+      "lasteditor": "login"
+     }
+    },
+    {
+     "layer": 6,
+     "name": "Sampling stations",
+     "disguise": {
+      "lasteditor": "login"
+     }
+    },
+    {
+     "layer": 3,
+     "name": "Abandoned lines",
+     "disguise": {
+      "lasteditor": "login"
+     }
+    }
+   ]
+  },
+  {
+   "id": "esri-oil-sands",
+   "publisher": "Esri sample server",
+   "title": "Oil sands projects, related points and boundaries",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/OilSandsProjectBoundaries/FeatureServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 0,
+     "name": "Project points"
+    },
+    {
+     "layer": 1,
+     "name": "Project boundaries"
+    }
+   ]
+  },
+  {
+   "id": "esri-crime",
+   "publisher": "Esri sample server",
+   "title": "San Francisco incidents",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/SF311/FeatureServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 1,
+     "name": "Crime incidents"
+    },
+    {
+     "layer": 0,
+     "name": "Street incidents",
+     "disguise": {
+      "address": "address"
+     }
+    }
+   ]
+  },
+  {
+   "id": "esri-earthquakes",
+   "publisher": "Esri sample server",
+   "title": "Significant earthquakes since 1970",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/Earthquakes_Since1970/FeatureServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 0,
+     "name": "Earthquakes"
+    }
+   ]
+  },
+  {
+   "id": "esri-parcels",
+   "publisher": "Esri sample server",
+   "title": "Parcels with owners",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/MontgomeryQuarters/MapServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 1,
+     "name": "Parcels",
+     "disguise": {
+      "owner_name": "name"
+     }
+    }
+   ]
+  },
+  {
+   "id": "esri-facilities",
+   "publisher": "Esri sample server",
+   "title": "Emergency facilities",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/EmergencyFacilities/FeatureServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 0,
+     "name": "Emergency facilities",
+     "disguise": {
+      "pocname": "name",
+      "pocemail": "email",
+      "pocphone": "phone",
+      "lasteditor": "login"
+     }
+    }
+   ]
+  },
+  {
+   "id": "esri-safety",
+   "publisher": "Esri sample server",
+   "title": "Health and safety incidents",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/Energy/HSEC/FeatureServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 0,
+     "name": "Safety incidents",
+     "disguise": {
+      "empname_reporting": "name",
+      "emp_id": "id",
+      "comments_injuries": "text",
+      "comments_hazard": "text",
+      "comments_resolve": "text"
+     }
+    }
+   ]
+  },
+  {
+   "id": "esri-geology",
+   "publisher": "Esri sample server",
+   "title": "Geological field measurements",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/Energy/Geology/FeatureServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 0,
+     "name": "Fault measurements",
+     "disguise": {
+      "emp_id": "id",
+      "comments": "text"
+     }
+    },
+    {
+     "layer": 6,
+     "name": "Fault lines",
+     "disguise": {
+      "emp_id": "id",
+      "comments": "text"
+     }
+    }
+   ]
+  },
+  {
+   "id": "esri-wildfire",
+   "publisher": "Esri sample server",
+   "title": "Wildfire response with editor tracking",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/Wildfire/FeatureServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 0,
+     "name": "Wildfire points",
+     "disguise": {
+      "created_user": "login",
+      "last_edited_user": "login",
+      "description": "text"
+     }
+    }
+   ]
+  },
+  {
+   "id": "esri-census",
+   "publisher": "Esri sample server",
+   "title": "US Census 2000 states",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/Census/MapServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 3,
+     "name": "States"
+    }
+   ]
+  },
+  {
+   "id": "esri-hurricanes",
+   "publisher": "Esri sample server",
+   "title": "Atlantic hurricane tracks",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/Hurricanes/MapServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 1,
+     "name": "Hurricane tracks"
+    }
+   ]
+  },
+  {
+   "id": "esri-covid",
+   "publisher": "Esri sample server",
+   "title": "COVID-19 cases by state",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/NYTimes_Covid19Cases_USCounties/MapServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 5,
+     "name": "State cases"
+    }
+   ]
+  },
+  {
+   "id": "esri-pools",
+   "publisher": "Esri sample server",
+   "title": "Swimming pool permits",
+   "reader": "esri",
+   "url": "https://sampleserver6.arcgisonline.com/arcgis/rest/services/PoolPermits/FeatureServer",
+   "licence": "Esri sample services, for testing",
+   "layers": [
+    {
+     "layer": 0,
+     "name": "Parcels without permit",
+     "disguise": {
+      "address": "address"
+     }
+    }
+   ]
+  },
+  {
+   "id": "hdx-saudi-boundaries",
+   "publisher": "Humanitarian Data Exchange",
+   "title": "Saudi Arabia administrative boundaries (COD-AB)",
+   "reader": "ogr",
+   "suffix": ".gdb",
+   "url": "https://data.humdata.org/dataset/41ce9023-1d21-4549-a485-94316200aba0/resource/c60e02ad-9257-4a3a-ba2c-d757d574c685/download/sau_admin_boundaries.gdb.zip",
+   "licence": "CC BY 3.0 IGO",
+   "layers": [
+    {
+     "layer": "sau_admin1",
+     "name": "Regions"
+    },
+    {
+     "layer": "sau_admin2",
+     "name": "Governorates"
+    }
+   ]
+  },
+  {
+   "id": "eurostat-nuts",
+   "publisher": "Eurostat GISCO",
+   "title": "NUTS 2021 region label points",
+   "reader": "ogr",
+   "suffix": ".geojson",
+   "url": "https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_LB_2021_4326.geojson",
+   "licence": "Eurostat GISCO terms, non-commercial",
+   "layers": [
+    {
+     "name": "NUTS regions"
+    }
+   ]
+  },
+  {
+   "id": "census-tracts",
+   "publisher": "US Census Bureau",
+   "title": "Census tracts, District of Columbia, 2023",
+   "reader": "ogr",
+   "url": "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_11_tract_500k.zip",
+   "licence": "Public domain (US Government)",
+   "layers": [
+    {
+     "name": "Census tracts"
+    }
+   ]
+  },
+  {
+   "id": "nyc-trees",
+   "publisher": "NYC Open Data",
+   "title": "2015 street tree census",
+   "reader": "delimited",
+   "url": "https://data.cityofnewyork.us/resource/uvpi-gqnh.csv?$limit=3000&$order=tree_id",
+   "licence": "NYC Open Data terms",
+   "layers": [
+    {
+     "name": "Street trees",
+     "dates": {
+      "created_at": "iso"
+     },
+     "geometry": "points"
+    }
+   ]
+  },
+  {
+   "id": "usgs-earthquakes",
+   "publisher": "USGS Earthquake Hazards",
+   "title": "Earthquakes of magnitude 4 and above, January 2024",
+   "reader": "delimited",
+   "url": "https://earthquake.usgs.gov/fdsnws/event/1/query.csv?starttime=2024-01-01&endtime=2024-01-10&minmagnitude=4",
+   "licence": "Public domain (US Government)",
+   "layers": [
+    {
+     "name": "Earthquakes",
+     "dates": {
+      "time": "iso",
+      "updated": "iso"
+     },
+     "geometry": "points"
+    }
+   ]
+  },
+  {
+   "id": "gadm-saudi",
+   "publisher": "GADM",
+   "title": "Saudi Arabia level 1 areas, version 4.1",
+   "reader": "ogr",
+   "suffix": ".geojson",
+   "url": "https://geodata.ucdavis.edu/gadm/gadm4.1/json/gadm41_SAU_1.json",
+   "licence": "GADM terms, academic and non-commercial",
+   "layers": [
+    {
+     "name": "Provinces"
+    }
+   ]
+  },
+  {
+   "id": "geonames-qatar",
+   "publisher": "GeoNames",
+   "title": "Place names, Qatar",
+   "reader": "delimited",
+   "url": "https://download.geonames.org/export/dump/QA.zip",
+   "licence": "CC BY 4.0",
+   "layers": [
+    {
+     "name": "Place names",
+     "member": "QA.txt",
+     "delimiter": "\t",
+     "header": [
+      "geonameid",
+      "name",
+      "asciiname",
+      "alternatenames",
+      "latitude",
+      "longitude",
+      "feature_class",
+      "feature_code",
+      "country_code",
+      "cc2",
+      "admin1_code",
+      "admin2_code",
+      "admin3_code",
+      "admin4_code",
+      "population",
+      "elevation",
+      "dem",
+      "timezone",
+      "modification_date"
+     ],
+     "dates": {
+      "modification_date": "iso"
+     },
+     "geometry": "points"
+    }
+   ]
+  },
+  {
+   "id": "pdok-provinces",
+   "publisher": "PDOK",
+   "title": "Dutch provinces, 2023",
+   "reader": "ogr",
+   "suffix": ".geojson",
+   "url": "https://service.pdok.nl/cbs/gebiedsindelingen/2023/wfs/v1_0?request=GetFeature&service=WFS&version=2.0.0&typeName=gebiedsindelingen:provincie_gegeneraliseerd&outputFormat=json",
+   "licence": "CC BY 4.0",
+   "layers": [
+    {
+     "name": "Provinces"
+    }
+   ]
+  },
+  {
+   "id": "ibge-municipalities",
+   "publisher": "IBGE",
+   "title": "Brazilian municipalities",
+   "reader": "listing",
+   "url": "https://servicodados.ibge.gov.br/api/v1/localidades/municipios?view=nivelado",
+   "licence": "IBGE open data terms",
+   "layers": [
+    {
+     "name": "Municipalities"
+    }
+   ]
+  },
+  {
+   "id": "opendatasoft-countries",
+   "publisher": "Opendatasoft",
+   "title": "World administrative boundaries",
+   "reader": "delimited",
+   "url": "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/world-administrative-boundaries/exports/csv?delimiter=%3B",
+   "licence": "Open Government Licence v3.0",
+   "layers": [
+    {
+     "name": "World boundaries",
+     "delimiter": ";",
+     "skip": [
+      "Geo Shape",
+      "geo_shape"
+     ],
+     "geometry": "polygons"
+    }
+   ]
+  },
+  {
+   "id": "ban-addresses",
+   "publisher": "Base Adresse Nationale",
+   "title": "Addresses, Saint Pierre and Miquelon",
+   "reader": "delimited",
+   "url": "https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/adresses-975.csv.gz",
+   "licence": "Etalab Open Licence 2.0",
+   "layers": [
+    {
+     "name": "Addresses",
+     "delimiter": ";",
+     "geometry": "points"
+    }
+   ]
+  },
+  {
+   "id": "hydrosheds-basins",
+   "publisher": "HydroSHEDS",
+   "title": "HydroBASINS level 3, Siberia",
+   "reader": "ogr",
+   "url": "https://data.hydrosheds.org/file/hydrobasins/standard/hybas_si_lev03_v1c.zip",
+   "licence": "HydroSHEDS licence",
+   "layers": [
+    {
+     "name": "Basins"
+    }
+   ]
+  },
+  {
+   "id": "qatar-wells",
+   "publisher": "Qatar Open Data",
+   "title": "Abu Samra wells by salinity",
+   "reader": "delimited",
+   "url": "https://www.data.gov.qa/api/explore/v2.1/catalog/datasets/abou-samras-wells-by-salinity-according-to-fao-classification/exports/csv?delimiter=%3B",
+   "licence": "CC BY 4.0",
+   "layers": [
+    {
+     "name": "Wells",
+     "delimiter": ";"
+    }
+   ]
+  },
+  {
+   "id": "qatar-accidents",
+   "publisher": "Qatar Open Data",
+   "title": "Traffic accident deaths and injuries by month",
+   "reader": "delimited",
+   "url": "https://www.data.gov.qa/api/explore/v2.1/catalog/datasets/number-of-deaths-and-injuries-from-traffic-accidents-by-month-affected-person-location-and-gender/exports/csv?delimiter=%3B",
+   "licence": "CC BY 4.0",
+   "layers": [
+    {
+     "name": "Accidents",
+     "delimiter": ";"
+    }
+   ]
+  }
+ ]
+}
