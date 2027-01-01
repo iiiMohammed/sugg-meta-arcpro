@@ -11,11 +11,11 @@ import tempfile
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import arcpy
 
-TOOL_VERSION = "0.1.0"
+TOOL_VERSION = "0.2.0"
 _ROOT = Path(__file__).resolve().parent
 ORG_DEFAULTS = _ROOT.parent / "config" / "metadata-defaults.json"
 
@@ -31,10 +31,10 @@ def _helpers():
             del sys.modules[key]
     sys.path.insert(0, str(_ROOT))
     try:
-        from metadata_author import fieldrules, glossary, mdgen, meanings, missing, profile, readers, shapes
-        for helper in (glossary, meanings, missing, shapes):
+        from metadata_author import arabic, checks, context, exposure, fieldrules, glossary, mdgen, meanings, missing, people, profile, readers, shapes, standards, words
+        for helper in (arabic, glossary, words, meanings, context, missing, people, checks, shapes):
             importlib.reload(helper)
-        return tuple(importlib.reload(helper) for helper in (fieldrules, mdgen, profile, readers))
+        return tuple(importlib.reload(helper) for helper in (fieldrules, exposure, mdgen, profile, readers, standards))
     finally:
         sys.path.pop(0)
         if separate:
@@ -44,7 +44,7 @@ def _helpers():
             sys.modules.update(previous)
 
 
-fieldrules, mdgen, profile, readers = _helpers()
+fieldrules, exposure, mdgen, profile, readers, standards = _helpers()
 
 _LABELS = {
     "title_en": "Title",
@@ -65,6 +65,13 @@ _LABELS = {
     "ai_use": "AI use",
     "keywords_en": "Keywords (comma separated)",
 }
+_STANDARD_LABELS = {
+    "dataset_page": standards.PAGE,
+    "published": standards.PUBLISHED + " (YYYY-MM-DD)",
+    "version": "Version of the data",
+}
+# A list or a range of values exists only for these types.
+_LISTED = mdgen.NUMERIC | {"String", "Date", "DateOnly", "TimeOnly", "TimestampOffset"}
 _REQUIRED = {"title_en", "purpose_en", "owner", "update_frequency", "classification", "topic_category"}
 _CHOICES = {
     "update_frequency": mdgen.FREQUENCIES,
@@ -75,6 +82,7 @@ _CHOICES = {
 }
 
 
+_BOXES = ("prohibit_copying", "standard_files")
 _CONTRADICTION = "The standard licence lets anyone copy the data. Enter your own terms instead, or untick the box."
 
 
@@ -89,6 +97,12 @@ def current():
 def _safe_identifier(value):
     if not value or mdgen.looks_personal(value) or mdgen.CREDENTIAL.search(value):
         raise _Problem("Remove sensitive text from map, layer and field names.")
+
+
+def _targets(files, parameters):
+    """Return the files that this run writes, in the order of their documents."""
+    return (files[:2] + (files[2:4] if parameters["standard_files"].value else ())
+            + (files[4:] if parameters["rule_checks"].value else ()))
 
 
 def _resolve(parameters):
@@ -111,31 +125,70 @@ def _resolve(parameters):
     if len(candidates) != 1 or candidates[0].name != name:
         raise _Problem("Select a map with a unique name, including differences in capitalization.")
     directory = Path(folder) / "metadata"
-    files = (directory / (name + ".json"), directory / (name + ".profile.json"))
+    files = tuple(directory / (name + ending)
+                  for ending in (".json", ".profile.json", ".dcat-ap.jsonld", ".croissant.jsonld", ".checks.csv"))
     if directory.is_dir():
-        expected = {f.name.casefold(): f.name for f in files}
+        expected = {f.name.casefold(): f.name for f in _targets(files, parameters)}
         if any(p.name != expected.get(p.name.casefold(), p.name) for p in directory.iterdir()):
             raise _Problem("An output name differs from an existing file only in capitalization.")
     return candidates[0], files
+
+
+def _hides_private(text):
+    """Check a published address or file name as written and behind its percent signs, layer by layer."""
+    path, mark, query = text.partition("?")
+    for form in {text, path + mark + query.replace("+", " ")}:
+        for _ in range(6):
+            # An escape stands for one character. Its own digits must not join the digits beside it.
+            shown = re.sub("%[0-9A-Fa-f]{2}", "x", form)
+            # "Basic services.csv" is a name. A login after this word mixes capitals, small letters and digits.
+            shown = re.sub(r"\b([Bb]asic)\s+(?=[A-Z]?[a-z]{2,}(?![A-Za-z0-9+=]))", r"\1-", shown, flags=re.ASCII)
+            # In +33+6+12 only the first plus belongs to the number. The others stand for spaces.
+            if mdgen.looks_personal(shown) or mdgen.contains_private_number(
+                    re.sub(r"(?<!\d)(?:\+|0)\d*(?:\+\d+)+", lambda found: found[0][0] + found[0][1:].replace("+", " "), shown)):
+                return True
+            plain = unquote(form)
+            if plain == form:
+                break
+            form = plain
+        else:
+            return True
+    return False
 
 
 def _text(value, key=""):
     if not isinstance(value, str):
         raise _Problem("Expected text in the answers or field descriptions.")
     value = value.strip()
-    if (mdgen.CREDENTIAL.search(value) or mdgen.contains_private_number(value)
+    if (_hides_private(value) if key in ("dataset_page", "download") else
+            mdgen.CREDENTIAL.search(value) or mdgen.contains_private_number(value)
             or (key != "contact" and mdgen.looks_personal(value))):
         raise _Problem("Remove credentials, signed links and private values from the form or defaults.")
     if key == "keywords_en":
         value = value.replace("\u060c", ",")
+    if key in ("dataset_page", "download") and not value.isascii():
+        raise _Problem("Paste the dataset page and download addresses in their encoded form, with % signs or xn--.")
     if mdgen.non_english_script(value):
         raise _Problem("Use English for all answers and field descriptions.")
     if value and key in _CHOICES and value not in _CHOICES[key]:
         raise _Problem("Choose a listed value for " + _LABELS[key] + ".")
-    if key == "source_url" and value:
-        link = urlsplit(value)
+    if key == "published" and value:
+        try:
+            if date.fromisoformat(value).isoformat() != value:
+                raise ValueError
+        except ValueError:
+            raise _Problem("Enter the publication date as YYYY-MM-DD.") from None
+    if key in ("source_url", "dataset_page", "download") and value:
+        try:
+            link = urlsplit(value)
+            # Earlier versions saved any source address, so only the new ones get the stricter check.
+            if key != "source_url" and (re.search(r"[\x00-\x1f\x7f]", value) or not re.fullmatch(
+                    r"[\w.-]+(?::\d+)?|\[[\da-fA-F:.]+\](?::\d+)?", link.netloc)):
+                raise ValueError
+        except ValueError:
+            raise _Problem("Enter public HTTP or HTTPS addresses without credentials.") from None
         if link.scheme not in {"http", "https"} or not link.hostname or link.username is not None:
-            raise _Problem("Enter a public HTTP or HTTPS source URL without credentials.")
+            raise _Problem("Enter public HTTP or HTTPS addresses without credentials.")
     return value
 
 
@@ -143,20 +196,38 @@ def _validate(doc):
     if not isinstance(doc, dict) or not isinstance(doc.get("fields", {}), dict):
         raise _Problem("Check the JSON structure of the defaults and saved answers.")
     result = {}
-    for key in _LABELS:
+    for key in (*_LABELS, *_STANDARD_LABELS):
         if key not in doc or doc[key] is None:
             continue
         value = doc[key]
+        if key == "version" and type(value) in (int, float):
+            value = str(value)
         if key == "keywords_en":
             if isinstance(value, list):
                 value = ", ".join(_text(part) for part in value)
             result[key] = [word.strip() for word in _text(value, key).replace("\u060c", ",").split(",") if word.strip()]
         else:
             result[key] = _text(value, key)
-    if doc.get("prohibit_copying") is not None:
-        if not isinstance(doc["prohibit_copying"], bool):
+    for key in _BOXES:
+        if doc.get(key) is not None:
+            if not isinstance(doc[key], bool):
+                raise _Problem("Check the JSON structure of the defaults and saved answers.")
+            result[key] = doc[key]
+    addresses = doc.get("downloads")
+    if addresses is not None:
+        if not isinstance(addresses, dict):
             raise _Problem("Check the JSON structure of the defaults and saved answers.")
-        result["prohibit_copying"] = doc["prohibit_copying"]
+        for layer in addresses:
+            _safe_identifier(layer)
+        addresses = {layer: _text(address, "download") for layer, address in addresses.items()}
+        result["downloads"] = {layer: address for layer, address in addresses.items() if address}
+    ticks = doc.get("shown_values")
+    if ticks is not None:
+        if not isinstance(ticks, dict) or not all(isinstance(ticket, str) and re.fullmatch("[0-9a-f]{16}", ticket) for ticket in ticks.values()):
+            raise _Problem("Check the JSON structure of the defaults and saved answers.")
+        for key in ticks:
+            _safe_identifier(key)
+        result["shown_values"] = dict(ticks)
     if result.get("licence") and result.get("licence_id"):
         raise _Problem("Choose one standard licence or supply custom terms.")
     result["fields"] = {}
@@ -185,10 +256,10 @@ def _last_run(path):
         return ""
 
 
-def _prohibited_by_default(path):
+def _ticked_by_default(path, key):
     value = False
     for file in (ORG_DEFAULTS, path.parent / "defaults.json"):
-        value = _read(file).get("prohibit_copying", value)
+        value = _read(file).get(key, value)
     return value
 
 
@@ -200,6 +271,8 @@ def _load(path):
         entry = _read(file)
         if file != path:
             glossary.update((k.casefold(), dict(v, basis="shared defaults")) for k, v in entry.pop("fields").items())
+            # Only the author of this map can allow the values of its fields.
+            entry.pop("shown_values", None)
         # An unticked box must win over a ticked one in the shared defaults.
         entry = {k: v for k, v in entry.items() if k == "fields" or v or v is False}
         if entry.get("licence_id") or entry.get("licence"):
@@ -271,24 +344,63 @@ def _coverage(m, items):
 def _proposals(items, glossary):
     result = {}
     for item in items:
-        columns = list(readers.layer_fields(item))
+        structure = readers.layer_schema(item)
+        columns = structure.columns
         names = frozenset(col[0].casefold() for col in columns)
         administrative = fieldrules.is_cod_ab(names)
-        table = mdgen.meanings.Table([col[0] for col in columns])
+        table = mdgen.table_of([col[0] for col in columns], item.longName)
+        definitions = readers.definitions(item)
+        # Without rows, the profile says which names, aliases and code labels show a person.
+        private = {field["name"]: field["personal"] for field in mdgen.profile([(name, alias, kind, labels) for name, alias, kind, labels in columns], ())}
         for name, alias, kind, labels in columns:
             _safe_identifier(name)
-            proposal = mdgen.suggestion(name, alias, kind, administrative, glossary.get(name.casefold()),
-                                        names, table) or {}
+            definition, texts = definitions.get(name.casefold(), ("", ""))
+            proposal = mdgen.suggestion(name, alias, kind, administrative, mdgen.shared_answer(glossary, name, structure.own),
+                                        names, table, definition) or {}
             # A readable field name is shown in the result, but the author still has to explain it.
             explained = proposal.get("basis") != mdgen.meanings.READABLE
             result[item.longName, name] = {
                 "meaning_en": (proposal.get("meaning") or "") if explained else "",
-                "personal": mdgen.suggests_person(name, proposal, table),
+                "personal": private[name] or mdgen.suggests_person(name, alias, proposal, table, texts),
                 "unit": proposal.get("unit") or "",
                 "takes_unit": bool(proposal.get("unit")) or (not proposal.get("role") and not table.without_unit(name)
                               and fieldrules.takes_unit(name, alias, kind, bool(labels), names)),
+                "label": f"{alias or name} ({kind})", "ticket": exposure.ticket({"name": name, "alias": alias, "type": kind}), "listed": kind in _LISTED,
             }
     return result
+
+
+def _names_person(field, edit):
+    """Say whether the meaning that the author typed makes this a personal field."""
+    meaning = edit.get("meaning_en", "")
+    return mdgen.personal_name(field, meaning) or mdgen.context.defines_person(meaning)
+
+
+def _ticks(proposals, saved, written):
+    """List the fields that can show values, with the ticks that still fit the field."""
+    return [[layer, field, proposal["label"], saved.get(layer + "/" + field) == proposal["ticket"]]
+            for (layer, field), proposal in proposals.items() if proposal["listed"] and not proposal["personal"]
+            and not _names_person(field, written.get(layer + "/" + field) or {})]
+
+
+def _shown(params, proposals, sensitive):
+    """Return the ticks of the author, by layer and field. A field that is flagged as personal has none."""
+    ticks = {}
+    for layer, field, label, ticked in params["shown_values"].values or []:
+        if (layer, field) not in proposals:
+            raise _Problem("Refresh the field tables and keep the original layer and field names.")
+        # The form stays open while the map changes, so the tick must be for the alias and type that the author saw.
+        if ticked in (True, "true", "True") and label == proposals[layer, field]["label"] and layer + "/" + field not in sensitive:
+            ticks[layer + "/" + field] = proposals[layer, field]["ticket"]
+    return ticks
+
+
+def _ticked_text(params):
+    """Warn beside the table as soon as a field is ticked. The values are not read before the run."""
+    ticked = [f"{field} in {layer} ({label})" for layer, field, label, mark in params["shown_values"].values or []
+              if mark in (True, "true", "True")]
+    return (f"The metadata will show values of {', '.join(ticked)}. The tool cannot tell whether they name people. "
+            "Read the values first, and remove the tick if they do.") if ticked else ""
 
 
 def _rows(proposals, saved):
@@ -304,10 +416,11 @@ def _rows(proposals, saved):
 
 
 def _answers(params, proposals):
-    raw = {key: params[key].valueAsText or "" for key in _LABELS}
+    raw = {key: params[key].valueAsText or "" for key in (*_LABELS, *_STANDARD_LABELS)}
     raw["ai_use"] = raw["ai_use"] or mdgen.AI_USE_DEFAULT
     answers = {k: v for k, v in _validate(raw).items() if k == "fields" or v}
-    answers["prohibit_copying"] = bool(params["prohibit_copying"].value)
+    for key in _BOXES:
+        answers[key] = bool(params[key].value)
     if mdgen.check_answers(answers):
         raise _Problem("Complete all required entries, including a licence or terms of use.")
     if any(c in mdgen.TITLE_CHARACTERS for c in answers["title_en"]):
@@ -324,9 +437,110 @@ def _answers(params, proposals):
     for (layer, field), proposal in proposals.items():
         key = layer + "/" + field
         edit = answers["fields"].get(key, {})
-        if proposal["personal"] or mdgen.personal_name(field, edit.get("meaning_en", "")):
+        if proposal["personal"] or _names_person(field, edit):
             sensitive.add(key)
     return answers, sensitive
+
+
+def _downloads(params, items, outputs):
+    """Return the address of each layer's download and, for a ticked box, the facts of the file on this computer."""
+    known = {item.longName for item in items}
+    ticked = bool(params["standard_files"].value)
+    result = {}
+    rows = params["downloads"].values or []
+    if ticked and (len({row[0] for row in rows}) < len(rows) or any(row[0] not in known for row in rows)):
+        raise _Problem("Refresh the download table and keep the original layer names, once each.")
+    for layer, address, path in rows:
+        entry = {}
+        address = _text(str(address or ""), "download")
+        if address:
+            entry["url"] = address
+        if path and str(path).strip() and ticked:
+            try:
+                if Path(str(path).strip()).resolve() in [file.resolve() for file in outputs]:
+                    raise _Problem("Choose the exported data as a download file, not a file that this tool writes.")
+                entry.update(standards.fingerprint(str(path).strip(), _checkpoint))
+            except (OSError, ValueError):
+                raise _Problem("Choose download files that exist and can be read.") from None
+            if _hides_private(entry["file"]):
+                raise _Problem("Rename the download file. Its name looks private.")
+        if entry and layer in known:
+            result[layer] = entry
+    return result
+
+
+def _is_own(file):
+    test = readers.checks.is_own if file.suffix == ".csv" else standards.is_own
+    try:
+        return test(file.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, RecursionError):
+        return False
+
+
+def _check_owned(files):
+    """Stop before replacing or removing a file that this tool did not write."""
+    for file in files:
+        if file.exists() and not _is_own(file):
+            kinds = ".checks.csv file" if file.suffix == ".csv" else ".dcat-ap.jsonld or .croissant.jsonld file"
+            raise _Problem(f"Close or move the {kinds}. It cannot be read, or this tool did not write it.")
+
+
+def _standard_files(answers, doc, downloads):
+    """Build both records, and the notes and warnings to show once the files are saved."""
+    notes, warnings = [], []
+    if not standards.theme(answers["topic_category"]):
+        notes.append("No EU theme clearly fits the topic category, so the DCAT-AP file has none.")
+    if not any("url" in entry for entry in downloads.values()):
+        warnings.append("The DCAT-AP file has no download address, and so no place for the licence and terms of use.")
+    if layers := standards.impossible_extents(doc):
+        warnings.append(f"The DCAT-AP file leaves out an extent that crosses the date line or is not on the globe: {_names(layers)}.")
+    if any(_ADDRESS.search(layer["name"]) for layer in doc["layers"]):
+        warnings.append("A layer name looks like a path or an address. The new files can show it, so check them.")
+    absent = standards.missing_for_croissant(answers, doc, downloads)
+    if absent:
+        wanted = {}
+        for label, layer in absent:
+            wanted.setdefault(label, []).extend([layer] if layer else [])
+        parts = [label + (" for " + _names(layers) if layers else "") for label, layers in wanted.items()]
+        warnings.append("There is no Croissant file. One from an earlier run does not stay. "
+                        "Still needed under Standard files: " + "; ".join(parts) + ".")
+        return (standards.dcat_ap(answers, doc, downloads), None), notes, warnings
+    notes.append("The checksums belong to the files that you chose. Upload exactly those files.")
+    if dropped := standards.dropped_links(doc, downloads):
+        warnings.append(f"Links between tables that the Croissant file gives in words only: {dropped}. "
+                        "They would stop its official reader.")
+    records = standards.dcat_ap(answers, doc, downloads), standards.croissant(answers, doc, downloads)
+    return records, notes, warnings
+
+
+def _rule_report(layers):
+    """Say what the check of the rules found, and what it did not check."""
+    found = [(layer["name"], check) for layer in layers for check in layer["rule_checks"]]
+    done = [check for _, check in found if not check.reason]
+    broken = [check for check in done if check.records]
+    skipped = [layer for layer, check in found if check.reason and check.reason != readers.checks.PERSONAL]
+    unread = [layer["name"] for layer in layers if mdgen.DOMAINS_UNREAD in layer["notes"]]
+    notes, warnings = [], []
+    for suggested, text in ((False, "Values that break a domain, a subtype or the order of two dates"),
+                            (True, "Records to check for links, keys, repeated features and positions")):
+        count = sum(check.records for check in broken if (check.rule in readers.checks.SUGGESTED) == suggested)
+        if count:
+            warnings.append(f"{text}: {count:,}.")
+    if any(check.ids for check in broken):
+        notes.append("The .checks.csv file in the metadata folder lists the records.")
+    if done and not broken:
+        notes.append(f"No record breaks the {len(done)} rules that were checked.")
+    if not found and not unread:
+        notes.append("The tool found no rule to check in this map.")
+    if any(check.records > len(check.ids) for check in broken):
+        warnings.append(f"The list holds at most {readers.checks.MAX_LISTED:,} records for each rule, and none for joined layers, "
+                        "query layers and layers whose record number is missing or personal. The counts are complete.")
+    if skipped or unread:
+        warnings.append(f"Some rules were not checked in {_names(list(dict.fromkeys(skipped + unread)))}. "
+                        "The saved profile gives the reasons.")
+    if private := sum(check.reason == readers.checks.PERSONAL for _, check in found):
+        notes.append(f"Rules of personal fields that were not checked: {private}.")
+    return notes, warnings
 
 
 def source_ids(m, sources=None):
@@ -420,7 +634,7 @@ class _RecoveryNeeded(Exception):
 
 @contextmanager
 def _publish(files, documents):
-    """Keep original bytes until both writes and the project update succeed."""
+    """Keep original bytes until every file and the project are updated. A document of None removes its file."""
     _checkpoint()
     directory = files[0].parent
     directory.mkdir(parents=True, exist_ok=True)
@@ -430,8 +644,14 @@ def _publish(files, documents):
     try:
         pending = []
         for target, document in zip(files, documents):
-            new = stage / target.name
-            new.write_bytes(profile.dumps(document).encode("utf-8"))
+            new = None
+            if document is not None:
+                new = stage / target.name
+                # Excel reads names in other scripts only behind this mark.
+                new.write_bytes(document.encode("utf-8-sig") if isinstance(document, str)
+                                else profile.dumps(document).encode("utf-8"))
+            elif not target.exists():
+                continue
             old = None
             if target.exists():
                 old = stage / (target.name + ".backup")
@@ -439,7 +659,10 @@ def _publish(files, documents):
             pending.append((new, target, old))
         for new, target, old in pending:
             _checkpoint()
-            os.replace(new, target)
+            if new is None:
+                target.unlink()
+            else:
+                os.replace(new, target)
             replaced.append((target, old))
             _checkpoint()
         yield
@@ -485,10 +708,21 @@ def _review(messages, answers, layers, skipped):
         warn("A layer or table name has symbols that a portal item title cannot use, such as < $ + = ^ ~ |.")
     if mdgen.contradicts_licence(answers):
         warn(_CONTRADICTION)
-    if mdgen.missing_meanings(answers, layers):
-        warn("Some fields have no meaning yet. Review the field table.")
+    if empty := mdgen.missing_meanings(answers, layers):
+        warn(f"No meaning yet: {mdgen.some(empty)}. Review the field table.")
+    if repeated := mdgen.repeated_names(answers, layers):
+        messages.addMessage(f"The meaning only repeats the field name: {mdgen.some(repeated)}. Review the field table.")
     if any(field.get("personal") for layer in layers for field in layer["fields"]):
         warn("Personal fields detected. Sensitive values hidden from the profile and metadata.")
+    if chosen := [f"{layer['name']}/{name}" for layer in layers for name in mdgen.chosen(answers, layer)]:
+        warn(f"Values are shown because you ticked these fields: {', '.join(chosen)}. "
+             "The tool cannot tell whether they name people. Read them before you share the metadata.")
+    if closed := [f"{layer['name']}/{field['name']}" for layer in layers for field in layer["fields"]
+                  if field.get("_lookalike") and f"{layer['name']}/{field['name']}" in answers.get("shown_values", {})]:
+        warn(f"Values stay hidden although you ticked these fields: {', '.join(closed)}. Some look like the number of a person.")
+    if withheld := sum(bool(field.get("values_withheld") and not field.get("_lookalike")) for layer in layers for field in layer["fields"]):
+        messages.addMessage(f"Values not shown for {withheld} fields, because they can hold personal data. "
+                            "To show them, tick the fields under Fields.")
     if any(layer.get("notes") for layer in layers):
         warn("Some checks, statistics or definitions were left out. Review the notes in the saved profile.")
     messages.addMessage("Saved the answers and profile in the metadata folder. Review and save the project.")
@@ -560,7 +794,21 @@ class SuggestMetadata:
         # Last, so that scripts passing the earlier parameters by position still work.
         copying = _parameter("prohibit_copying", "Prohibit scraping and copying", "GPBoolean")
         copying.value = False
-        return [*params, tables[1], copying]
+        ticked = _parameter("standard_files", "Also write DCAT-AP and Croissant files", "GPBoolean")
+        ticked.value = False
+        extra = [ticked, *(_parameter(key, label) for key, label in _STANDARD_LABELS.items())]
+        table = _parameter("downloads", standards.DOWNLOADS, "GPValueTable")
+        table.columns = [["GPString", "Layer", "ReadOnly"], ["GPString", standards.ADDRESS], ["DEFile", standards.FILE]]
+        extra.append(table)
+        for p in extra:
+            p.category = "Standard files"
+        rules = _parameter("rule_checks", "List records that break a rule", "GPBoolean")
+        rules.category = "Options"
+        rules.value = False
+        shown = _parameter("shown_values", "Show the values of these fields", "GPValueTable")
+        shown.category = "Fields"
+        shown.columns = [["GPString", "Layer", "ReadOnly"], ["GPString", "Field", "ReadOnly"], ["GPString", "Alias and type", "ReadOnly"], ["GPBoolean", "Show values"]]
+        return [*params, tables[1], copying, *extra, rules, shown]
 
     def updateParameters(self, parameters):
         try:
@@ -576,6 +824,8 @@ class SuggestMetadata:
         problem = coverage = ""
         values = {}
         rows = [], []
+        ticks = []
+        addresses = []
         if all(p.valueAsText for p in parameters[:2]):
             try:
                 m, files = _resolve(params)
@@ -585,22 +835,28 @@ class SuggestMetadata:
                     coverage = _coverage(m, items)
                     proposals = _proposals(items, glossary)
                 rows = _rows(proposals, defaults["fields"])
+                ticks = _ticks(proposals, defaults.get("shown_values", {}), defaults["fields"])
                 values = defaults
+                saved = defaults.get("downloads", {})
+                addresses = [[item.longName, saved.get(item.longName, ""), ""] for item in items]
             except _Problem as error:
                 problem = str(error)
             except Exception:  # noqa: BLE001 - provider diagnostics can include connection details
                 problem = "Check access to the map, selections and metadata folder."
         _findings.clear()
         _findings[_form_key(parameters)] = problem, coverage
-        for key in _LABELS:
+        for key in (*_LABELS, *_STANDARD_LABELS):
             value = values.get(key)
             if key == "keywords_en":
                 value = ", ".join(value or [])
             if key == "ai_use":
                 value = value or mdgen.AI_USE_DEFAULT
             params[key].value = value or None
-        params["prohibit_copying"].value = values.get("prohibit_copying", False)
+        for key in _BOXES:
+            params[key].value = values.get(key, False)
+        params["downloads"].values = addresses
         params["fields"].values, params["units"].values = rows
+        params["shown_values"].values = ticks
 
     def updateMessages(self, parameters):
         problem, coverage = _findings.get(_form_key(parameters), ("", ""))
@@ -612,6 +868,8 @@ class SuggestMetadata:
         chosen = {"prohibit_copying": bool(params["prohibit_copying"].value), "licence_id": params["licence_id"].valueAsText}
         if mdgen.contradicts_licence(chosen):
             params["prohibit_copying"].setWarningMessage(_CONTRADICTION)
+        if ticked := _ticked_text(params):
+            params["shown_values"].setWarningMessage(ticked)
 
     def execute(self, parameters, messages):
         params = {p.name: p for p in parameters}
@@ -629,31 +887,65 @@ class SuggestMetadata:
                         messages.addWarningMessage(coverage)
                     if any(t.getSelectionSet() is not None for t in tables if hasattr(t, "getSelectionSet")):
                         messages.addWarningMessage("Confirm table selections before editing other records.")
-                    answers, sensitive = _answers(params, _proposals(items, glossary))
-                    if not answers["prohibit_copying"] and not _prohibited_by_default(files[0]):
-                        # A saved false would silence a rule that the organization adds later.
-                        del answers["prohibit_copying"]
+                    proposals = _proposals(items, glossary)
+                    answers, sensitive = _answers(params, proposals)
+                    ticks = _shown(params, proposals, sensitive)
+                    if ticks:
+                        answers["shown_values"] = ticks
+                    for key in _BOXES:
+                        if not answers[key] and not _ticked_by_default(files[0], key):
+                            # A saved false would silence a rule that the organization adds later.
+                            del answers[key]
+                    downloads = _downloads(params, items, files)
+                    addresses = {layer: entry["url"] for layer, entry in downloads.items() if "url" in entry}
+                    if addresses:
+                        answers["downloads"] = addresses
                     _checkpoint()
                     layers = readers.profile_layers(
                         m, progress=_progress, cancelled=_cancelled, sources=items, sensitive=sensitive,
                         stats=bool(params["statistics"].value), geometry_check=bool(params["geometry_check"].value),
                     )
-                    mdgen.suggest_fields(layers, glossary)
+                    ruled = bool(params["rule_checks"].value)
+                    mdgen.suggest_fields(layers, glossary, keep=ruled, shown={
+                        item.longName: {field: proposal["ticket"] for (layer, field), proposal in proposals.items()
+                                        if layer == item.longName and layer + "/" + field in ticks} for item in items}, answers=answers)
                     arcpy.SetProgressorLabel("Comparing fields with the map")
                     readers.compare_shapes(items, layers, answers, _cancelled)
+                    if ruled:
+                        arcpy.SetProgressorLabel("Checking the records against the rules")
+                        readers.check_rules(items, layers, _cancelled)
                     profile.add_changes(layers, m.name, _last_run(files[1]))
                     doc = profile.profile_doc(m.name, layers, source_ids(m, items),
                                               TOOL_VERSION, date.today(), answers)
-                    with _publish(files, (answers, doc)):
+                    documents, notes, warnings = [answers, doc], [], []
+                    if answers.get("standard_files"):
+                        _check_owned(files[2:4])
+                        records, notes, warnings = _standard_files(answers, doc, downloads)
+                        documents += records
+                    elif any(_is_own(file) for file in files[2:4]):
+                        warnings.append("The DCAT-AP or Croissant file from an earlier run was not updated.")
+                    if ruled:
+                        _check_owned(files[4:])
+                        documents.append(readers.checks.listing(layers))
+                        found = _rule_report(layers)
+                        notes += found[0]
+                        warnings += found[1]
+                    elif _is_own(files[4]):
+                        warnings.append("The list of records that break a rule is from an earlier run and was not updated.")
+                    with _publish(_targets(files, params), documents):
                         _checkpoint()
                         project_started = True
                         skipped = write_metadata(m, answers, layers, items)
+            for text in warnings:
+                messages.addWarningMessage(text)
+            for text in notes:
+                messages.addMessage(text)
             _review(messages, answers, layers, skipped)
         except readers.Cancelled:
             messages.addWarningMessage("Cancelled. Previous outputs retained.")
         except Exception as error:  # noqa: BLE001 - expose only tool-authored messages in Pro
             if project_started or isinstance(error, _RecoveryNeeded):
-                detail = "The run was interrupted. Please verify both JSON files, project metadata and selections."
+                detail = "The run was interrupted. Please verify the saved files, project metadata and selections."
             else:
                 reason = str(error) if isinstance(error, _Problem) else (
                     "Check the data sources, selections, defaults and folder permissions."

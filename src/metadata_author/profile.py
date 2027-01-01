@@ -11,7 +11,7 @@ from . import mdgen
 FORMAT = 1
 _LAYER = ["name", "count", "geometry", "crs", "extent_wgs84", "multipart", "empty_shapes", "filtered", "geometry_check", "geometry_problems", "joined"]
 _FIELD = frozenset(["alias", "name", "type", "rows", "filled", "personal", "suggested"])
-_MEASURED = _FIELD.union(("range", "values", "longest", "distinct", "stats", "codes", "codes_omitted", "domain", "missing", "key"))
+_MEASURED = _FIELD.union(("range", "values", "longest", "distinct", "stats", "codes", "codes_omitted", "domain", "missing", "key", "values_withheld"))
 
 
 def dumps(doc):
@@ -74,6 +74,8 @@ def _layer_record(item, service_ids, answers):
         columns.append(column)
     exported["fields"] = columns
     exported["notes"] = [note for note in item.get("notes") or [] if note in mdgen.NOTES]
+    if "rule_checks" in item:
+        exported["rule_checks"] = [check.record() for check in item["rule_checks"]]
     subtypes = mdgen.visible_subtypes(item)
     if subtypes:
         exported["subtypes"] = subtypes

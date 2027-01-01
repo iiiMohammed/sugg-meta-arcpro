@@ -77,3 +77,23 @@ def test_the_file_ending_does_not_hide_the_table_name(name):
 
 def test_the_group_can_name_the_key():
     assert keys("Sites\\Points", {"zone_id": ("Integer", [7, 8, 9]), "site_id": ("Integer", [1, 2, 3])}) == ["site_id"]
+
+
+def test_a_layer_without_an_identifier_says_so():
+    def facts(*fields, rows=(("a", 1), ("a", 2), ("b", 2)), **layer):
+        layer = {"name": "Sites", "geometry": "points", "count": 3, "fields": mdgen.profile(
+            [(name, "", kind, {}) for name, kind in fields], iter(rows)), "notes": [], **layer}
+        mdgen.suggest_fields([layer])
+        return mdgen.layer_facts({}, layer)
+    assert mdgen.NO_KEY in facts(("zone", "String"), ("floors", "Integer"))
+    text = facts(("zone", "String"), ("floors", "Integer"), _system={"OID": "FID", "GlobalID": "GlobalID"})
+    assert "row number FID identifies a record only in this source" in text and "global ID GlobalID only when" in text
+    assert mdgen.NO_KEY not in facts(("site_id", "String"), ("floors", "Integer"), rows=[("a", 1), ("b", 1)])
+    # The hidden number of a person is named instead, and the fields of a joined table repeat.
+    assert mdgen.NO_KEY not in facts(("national_id", "String"), ("floors", "Integer"), rows=[("a", 1), ("b", 1)])
+    assert mdgen.NO_KEY not in facts(("zone", "String"), ("floors", "Integer"), joined=True)
+    assert mdgen.NO_KEY not in facts(("zone", "String"), rows=[("a",)])
+    # A GUID field is not read, and a small table can only suggest a key.
+    assert mdgen.NO_KEY not in facts(("zone", "String"), ("floors", "Integer"), _guids=["asset_guid"])
+    assert mdgen.NO_KEY not in facts(("trigram", "String"), ("floors", "Integer"), rows=[(f"BRO{n:03}", 1) for n in range(50)])
+    assert mdgen.NO_KEY not in facts(("nummer", "Integer"), ("floors", "Integer"), rows=[(n, 1) for n in range(50)])

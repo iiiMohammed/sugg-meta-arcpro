@@ -3,7 +3,7 @@
 import re
 from typing import NamedTuple
 
-from . import meanings
+from . import arabic, meanings
 
 # Keys are interoperability values written to the answers file. These links
 # describe data usage. They are unrelated to the licence of this application.
@@ -33,6 +33,7 @@ _CLEAR = {
 _WORD = {
     "km2": "km²", "m2": "m²", "km²": "km²", "m²": "m²", "sqm": "m²", "m3": "m³", "ft2": "ft²",
     "mi2": "mi²", "km": "km", "ha": "ha", "kg": "kg", "pct": "%", "ft": "ft", "cm": "cm", "mm": "mm", "kts": "kn", "psi": "psi", "kwh": "kWh",
+    "\u06452": "m²", "\u0645²": "m²", "\u0643\u06452": "km²", "\u0643\u0645²": "km²",
     "sqmi": "mi²", "usd": "US dollars", "acr": "acres",
 }
 _LENGTHS = frozenset("""alt altitude breadth circumference depth diam diameter dist distance elev elevation head height length
@@ -43,13 +44,19 @@ _TEMPERATURES = frozenset("temp temperature".split())
 _SIZES = _LENGTHS | {"area", "uncertainty", "accuracy", "in"}
 _BESIDE = {"m": (_LENGTHS, "m"), "meters": (_SIZES, "m"), "metres": (_SIZES, "m"),
            "mi": (_LENGTHS, "mi"), "in": (_LENGTHS, "in"), "ms": (_TIMES, "ms"), "c": (_TEMPERATURES, "°C"), "f": (_TEMPERATURES, "°F"), "mb": (frozenset({"pressure"}), "hPa")}
+# An Arabic square unit is read only beside a word for area. A price or a count can also be for each square metre.
+_ARABIC_AREA = re.compile("\u0645\u0633\u0627\u062d|\u0645\u0633\u0637\u062d")
+_ARABIC_RATIO = re.compile(
+    "(?<![\u0621-\u064a])(?:\u0627\u0644)?(?:"
+    "\u0633\u0639\u0631|\u062a\u0643\u0644\u0641[\u0629\u0647]|\u0643\u0644\u0641[\u0629\u0647]|\u0643\u062b\u0627\u0641[\u0629\u0647]|\u0645\u0639\u062f\u0644|\u0645\u0639\u062f\u0644\u0627\u062a|\u0639\u062f\u062f|\u0642\u064a\u0645[\u0629\u0647]?|[\u0627\u0623]\u0633\u0639\u0627\u0631|\u062a\u0643\u0627\u0644\u064a\u0641|\u0643\u062b\u0627\u0641\u0627\u062a|[\u0627\u0623]\u0639\u062f\u0627\u062f|[\u0627\u0625]\u064a\u062c\u0627\u0631|\u0633\u0643\u0627\u0646"
+    ")(?![\u0621-\u064a])")
 _AREA_OF = {"m": "m²", "km": "km²", "ft": "ft²", "mi": "mi²"}
 # Beside these words a length or area is only half of the unit, such as a price per m².
 _RATIOS = frozenset("cost density fare flow par per por price rate speed velocity".split())
 _COMPOUND = frozenset({"m", "km", "ft", "mi", "m²", "km²", "ft²", "mi²", "ha", "acres", "m³", "kg", "kWh"})
 _PEOPLE = frozenset("people persons pop population".split())
 _NUMERIC = frozenset(("SmallInteger", "Integer", "BigInteger", "Single", "Double"))
-_WRITTEN = re.compile(r"[(\[]\s*([^()\[\]]{1,40}?)\s*[)\]]\s*$")
+_WRITTEN = re.compile(r"[(\[]\s*([^()\[\]\s](?:[^()\[\]]{0,38}[^()\[\]\s])?)\s*[)\]]\s*$")
 _SYMBOLS = {"%": "%", "m": "m", "°": "degrees", "deg": "degrees", "degrees": "degrees", "km²": "km²", "m²": "m²",
             "°c": "°C", "°f": "°F", "$": "$", "m³": "m³", "m/s": "m/s", "km/h": "km/h", "in": "in", "mi": "mi"}
 _LATITUDE, _LONGITUDE = frozenset({"lat", "latitude"}), frozenset({"lon", "long", "lng", "longitude"})
@@ -80,7 +87,8 @@ def _halves(name):
 # The size of one unit in metres or square metres.
 AREAS = {"m²": 1, "km²": 1_000_000, "ha": 10_000, "ft²": 0.09290304, "mi²": 2_589_988.110336, "acres": 4046.8564224}
 LENGTHS = {"m": 1, "km": 1000, "ft": 0.3048, "mi": 1609.344}
-_WHOLE_SHAPE = frozenset("a boundary calc calculated drawn feature gis in inside line measured of polygon shape the this total".split())
+_WHOLE_SHAPE = frozenset("""a acreage approximate as based boundary by calc calculated calculation computed derived drawn
+    each feature from geometry gis in inside line measured of on polygon shape size software system the this total using""".split())
 
 
 _SPELLED = frozenset("foot hectare kilometer kilometre meter metre mile sq square".split())
@@ -155,6 +163,8 @@ def _measured(words):
         last = last.rstrip("0123456789")
         unit = _WORD.get(last) if len(words) > 1 else None
     before = words[:-1]
+    if unit and arabic.is_arabic(last) and not _arabic_area(" ".join(before)):
+        return ""
     if unit is None and last in _CLEAR:
         unit = _CLEAR[last]
     if unit is None and last in _BESIDE and _BESIDE[last][0].intersection(before):
@@ -169,6 +179,9 @@ def _measured(words):
                     before.append("area")
                 break
     if unit is None:
+        return ""
+    if "within" in before and before[-1].isdigit():
+        # Population within 5 km counts people.
         return ""
     joined = {word.rstrip("0123456789") for word in before}
     if unit in ("km²", "mi²", "ha") and _PEOPLE & joined:
@@ -220,8 +233,16 @@ def _without_unit(name, spelled_out=str):
         fitting = MEASURED | AMOUNTS
     if not any(word in fitting or word.endswith(endings) for word in words[:-1] + _words(spelled_out("_".join(words[:-1])))):
         return ""
+    if words[-2] == "dist" and unit in LENGTHS and "_".join(words[:-1]) not in meanings.WHOLE:
+        # A district is not measured in metres. Near_dist has a meaning of its own.
+        words[-2] = "distance"
     # length_in_m
     return "_".join(words[:-2] if words[-2] == "in" and len(words) > 2 else words[:-1])
+
+
+def _arabic_area(text):
+    """Say whether an Arabic label is about an area, and not about a price or a count for each unit of area."""
+    return bool(_ARABIC_AREA.search(text)) and not _ARABIC_RATIO.search(text)
 
 
 def unit_of(name, alias, data_type, names=()):
@@ -235,6 +256,8 @@ def unit_of(name, alias, data_type, names=()):
             # A capital letter in brackets can mean male, female or a class.
             return ""
         unit = _SYMBOLS.get(symbol) or _WORD.get(symbol) or _CLEAR.get(symbol)
+        if unit in AREAS and arabic.is_arabic(alias) and _ARABIC_RATIO.search(alias):
+            unit, alias = "", alias[:written.start()]
         if unit:
             return unit
         if "/" in symbol:
@@ -367,25 +390,132 @@ def _general(column, data_type):
     return _Hint()
 
 
-def suggest(name, alias, ftype, cod_ab=False, inherited=None, alias_meaning=None, names=(), table=None):
+_AXES = frozenset("x y xx yy east north long lon lat utm xcoor ycoor xcoord ycoord coordx coordy pointx pointy easting northing eastings northings".split())
+
+
+_GENERAL = frozenset("category classification code column count date description field identifier name no notes number remarks status type value".split())
+
+
+_LINKING = frozenset("a an and are for in is of on the there this to whether".split())
+
+
+def _translated(name, alias, written, exact=False, settled=False, plain="", numeric=False):
+    """Translate an Arabic alias, unless the name says more. Exact and settled tell how sure the meaning of the name is.
+
+    On a coordinate, the words for length and width mean longitude and latitude.
+    """
+    if not arabic.is_arabic(alias) or meanings.same_text(alias, name):
+        return ""
+    bare = alias.strip().removeprefix("\u0627\u0644")
+    if bare in ("\u0637\u0648\u0644", "\u0639\u0631\u0636") and (coordinate(name) or name.casefold() in ("e", "n") or _AXES.intersection(word.rstrip("0123456789") for word in _words(name))):
+        return ""
+    # A few Arabic words have a second meaning that the name confirms, as in building_no or arrival_time.
+    support = {*_words(name), *_words(written), *_words(plain)}
+    if name.casefold().startswith("markaz"):
+        # Markazname_ar is one word.
+        support.add("markaz")
+    if numeric and bare.startswith("\u0645\u0628\u0644\u063a"):
+        # A number that begins with this word is an amount and not a reporter.
+        support.add("amount")
+    text = arabic.Label(alias).meaning_for(support)
+    if not text:
+        return ""
+    if not exact and not kind_of(written) and (text.startswith("Number of ") and re.search(r" number$", written or plain) or text.startswith(("Area of ", "Percentage of ")) and not _OTHER_KIND.search(written or plain)):
+        # The alias says how many, which share or how large. A name that ends in No leaves that open.
+        return text
+    said, known = ({word for word in _words(entry) if not word.isdecimal()} - _LINKING for entry in (text, written))
+    clear = {word for word in _words(plain) if not word.isdecimal()} - _LINKING | known
+    if any(word[:4] not in {other[:4] for other in said} for word in clear - _GENERAL - {"arabic", "english"}) and arabic.Label(alias).is_doubtful({*_words(name), *clear}):
+        # Number of lanes, with an alias that also means number of routes, stays the number of lanes.
+        return ""
+    if len(re.split(r"[\s_]+", bare)) == 1 and clear - _GENERAL and not {word[:4] for word in clear} & {word[:4] for word in said}:
+        # One word without a context can have another sense: discharge and drainage are the same word.
+        return ""
+    measures = [re.search(r"\b(?:square )?(?:feet|inches|miles|yards|meters|kilometers|centimeters|millimeters|hectares|acres)$", entry) for entry in (written, text)]
+    if all(measures) and measures[0][0] != measures[1][0]:
+        # The unit in the name and the unit in the alias contradict each other.
+        return ""
+    # The owner of the data wrote the alias to describe the field, so it wins where it says as much as the name.
+    language = re.search(r" in (?:Arabic|English)$|, (?:19|20)\d\d$", written)
+    if language and re.search(r" in (?:Arabic|English)$|, (?:19|20)\d\d$", text) and not text.endswith(language[0]):
+        # The two contradict each other, so the alias was copied from another field.
+        return ""
+    if language and not said & {"date", "time"}:
+        # Name in Arabic, with the alias "name of the hospital", is the name of the hospital in Arabic.
+        known -= {"arabic", "english", "in"}
+        written, text = written[:language.start()], text.removesuffix(language[0]) + language[0]
+    numbered = re.search(r" \d{1,2}$", written)
+    if numbered and known <= said and not known <= _GENERAL and not re.search(r"\d", text):
+        # Battery_status2 stands beside battery_status1, with the same alias.
+        text += numbered[0]
+    if not written or known < said or known <= _GENERAL and not said <= _GENERAL or known == said and not re.search(r"\d", written):
+        return text
+    # A few English names have one fixed meaning: created_date is no date of construction, although the Arabic word has both.
+    if exact or len(said) < len(known) and (settled or said < known):
+        return ""
+    return text
+
+
+# Gov is a government and a governorate, and these names show neither.
+_GOV = re.compile(r"gov(?:_?(?:cd|code|id|name|nm|no))?", re.I)
+# A name of this form does not hold an area or a share.
+_OTHER_KIND = re.compile(r"^(?:address|code|condition|date|identifier|name|phone|status|type)\b|\b(?:address|code|email|id|identifier|mobile|name|number|phone|status|type)$", re.I)
+# The short words of a raw name and the names that say nothing.
+_BARE = frozenset("attribute code column field layer".split())
+
+
+def is_raw(label):
+    """Say whether an alias is a path in a database or a word that fits any field."""
+    return label.casefold() in _BARE or bool(re.fullmatch(r"\w+(?:\.\w+){2,}", label))
+
+
+SOURCE = "source metadata"
+# A join or a copy keeps the row number of its source under these names.
+_COPIED_NUMBER = re.compile(r"(?:objectid|fid|oid)(?:_\d{1,2})+", re.I)
+_ROW_ALIAS = re.compile(r"(?:object ?id|fid|oid)(?:_\d{1,2})*", re.I)
+EARLIER_NUMBER = "Row number from an earlier source"
+
+def is_copied_number(name):
+    return bool(_COPIED_NUMBER.fullmatch(name.rpartition(".")[2]))
+
+
+_ROW_NUMBER = "Row number assigned by ArcGIS"
+
+
+def suggest(name, alias, ftype, cod_ab=False, inherited=None, alias_meaning=None, names=(), table=None, definition=""):
     """Prefer explicit shared meanings. Accept only an alias vetted by the caller.
 
     table is a meanings.Table of the whole layer. Without it, only the rules of this module apply.
     """
     column = name.casefold()
+    if is_copied_number(name) and not definition and (not alias or alias == name or _ROW_ALIAS.fullmatch(alias.strip())) and not (inherited or {}).get("meaning") and ftype != "OID":
+        return {"basis": "name rule", "role": "", "unit": "", "meaning": EARLIER_NUMBER}
     contextual = _boundary(column) if cod_ab else None
     hint = contextual or _general(column, ftype)
     shared = inherited or {}
     written, basis = table.meaning(name, ftype) if table else ("", "")
+    # A name such as hay is an English word by chance, so only the rules for the name itself can outweigh an Arabic alias.
+    certain, rule = meanings.Table.meaning(table, name, ftype) if table else ("", "")
+    if arabic.is_arabic(alias) and "governorate" in arabic.Label(alias).words():
+        # Gov is short for both.
+        written, certain = (re.sub(r"\b([Gg])overnment\b", r"\1overnorate", entry) for entry in (written, certain))
+    elif _GOV.fullmatch(name):
+        written = certain = ""
     unit, date_role = table.detail(name) if table else ("", "")
     # Beside name_fr and name_ja, name_id holds the Indonesian name.
     role = "" if written.endswith(" in Indonesian") else hint.role or date_role
     repeats = meanings.same_text(alias_meaning, name)
     measure = shared.get("unit") or hint.unit or unit_of(name, alias, ftype, names) or (
         unit if ftype in _NUMERIC else "")
+    if definition and {*_words(definition)} < {*_words(contextual.text if contextual else written if basis != meanings.READABLE else "")}:
+        # Latitude says less than Latitude of the location.
+        definition = ""
     choices = (
         (shared.get("meaning"), shared.get("basis") or "other map"),
+        (definition, SOURCE),
         ("" if repeats else alias_meaning, "data source"),
+        (_translated(name, alias, contextual.text if contextual else certain or hint.text, bool(contextual) or meanings.is_exact(name) or rule not in ("", "name rule", meanings.READABLE),
+                     rule != meanings.READABLE, written, ftype in _NUMERIC) if table else "", meanings.ARABIC),
         (contextual and contextual.text, "COD-AB glossary"),
         (written if basis not in ("name rule", meanings.READABLE) else "", basis),
         (written if basis == "name rule" else "", basis),
@@ -396,11 +526,88 @@ def suggest(name, alias, ftype, cod_ab=False, inherited=None, alias_meaning=None
     if measure and not any(entry[0] for entry in choices) and table:
         choices = (table.meaning(_without_unit(name, table.spelled_out), ftype),)
     text, origin = next((entry for entry in choices if entry[0]), ("", ""))
+    if measure and origin in ("name rule", meanings.READABLE):
+        # The unit has its own place.
+        text = text.removesuffix(f" ({measure})")
     if ftype not in _TEMPORAL and role in _EVENT:
         role = ""
     if text or role or measure:
         return {"basis": origin, "role": role, "unit": measure, "meaning": text}
     return None
+
+
+_KINDS = {
+    # A name comes first: the name of the area is no size.
+    "name": re.compile(r"names? of\b.*|name|.+ name", re.I), "code": re.compile(r"code (?:for|of)\b.*|.+ code", re.I),
+    "share": re.compile(r"percentage\b.*|.+ percentage", re.I),
+    "date": re.compile(r"(?:date\b|year of (?:the )?(?:birth|building|completion|construction|establishment|foundation|installation|issue|manufacture|opening|renovation|registration)).*|.*(?<!to )\bdate", re.I), "count": re.compile(r"number of .+", re.I),
+    "size": re.compile(r"(?:area|length|width|height|depth) (?:of|in)\b.*|.+ (?:area|length|width|height|depth)", re.I),
+}
+
+
+def kind_of(meaning):
+    """Return what a meaning says the values are, or an empty text where it leaves that open."""
+    return next((kind for kind, form in _KINDS.items() if form.fullmatch(meaning)), "")
+
+
+def at_odds(name, alias, data_type, table):
+    """Return the meaning by the name and by the alias where both are clear and one is a date and the other a count.
+
+    Most labels that share no word are synonyms, such as district and neighborhood, so only the kind of value counts.
+    """
+    if not arabic.is_arabic(alias) or arabic.is_arabic(name):
+        return ()
+    text = table.meaning(name, data_type)[0]
+    kinds = kind_of(text), kind_of(arabic.Label(alias).meaning())
+    if data_type == "String" and "size" in kinds:
+        # A text holds no size, so a service area is a place.
+        return ()
+    return (text, _translated(name, alias, "", numeric=data_type in _NUMERIC)) if all(kinds) and kinds[0] != kinds[1] else ()
+
+
+def allowed_by_values(meaning, field, extent=None):
+    """Return a meaning that the stored values allow, or an empty text."""
+    kind, numeric = kind_of(meaning), field["type"] in _NUMERIC
+    low, high = field.get("range") or (None, None)
+    labels = [str(label) for label, _ in field.get("values") or ()]
+    ranged = numeric and high is not None
+    if re.match(r"web link\b|link(?: (?:of|to)\b|$)", meaning, re.I) and (numeric or 0 < field.get("longest", 0) < 8 and not any("." in label for label in labels)):
+        # No address is this short.
+        return ""
+    if re.match("row number (?:assigned|of the feature)", meaning, re.I) and field["type"] == "String" and "objectid" not in field["name"].casefold():
+        return ""
+    if meaning in (EARLIER_NUMBER, _ROW_NUMBER) and field["type"] != "OID" and (
+            field.get("_each") is False):
+        # A number that repeats, or that some records lack, counts no rows.
+        return ""
+    if kind == "name" and numeric and not (field.get("codes") or field.get("codes_omitted")) or kind in ("count", "size", "share", "name") and field["type"] in _TEMPORAL:
+        return ""
+    if meaning[:4].casefold() == "year" and kind == "date" and ranged and 0 < high < 1000:
+        return ""
+    if kind == "share" and re.search("complet", meaning, re.I) and (
+            ranged and high > 100 or any(float(found[1]) > 100 for found in (re.fullmatch(r"(\d+(?:\.\d+)?) ?%", label.strip()) for label in labels) if found)):
+        return ""
+    if meaning in ("Easting", "Northing") and ranged and max(abs(low), abs(high)) <= 180 and (low, high) != (0, 0):
+        # Values inside the extent of the layer in degrees show what they are.
+        side = meaning == "Northing"
+        inside = extent and extent[side] - 0.01 <= low and high <= extent[side + 2] + 0.01
+        return ("Latitude" if side else "Longitude") if inside else ""
+    return meaning
+
+
+def coded_name(by_alias, by_name, field):
+    """Explain a whole number under the name of something, such as 19 under name of the governorate, as its code.
+
+    The name must say the same as the alias, or nothing that the tool can read.
+    """
+    def about(text):
+        return {"governorate" if word == "government" else word for word in _words(text)} - {"of", "the"}
+
+    subject = re.fullmatch(r"Name of the (?!.* in (?:Arabic|English)$)(.+)", by_alias)
+    if (subject and field["type"] in ("SmallInteger", "Integer", "BigInteger") and field.get("range") and field["range"][0] >= 0
+            and about(by_name) in (set(), about(by_alias))):
+        return f"Code for the {subject[1]} (the source has no list of the codes)"
+    return ""
 
 
 def contradicted(unit, axis, limits):

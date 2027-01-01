@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata xml:lang="en">
+ <tool xmlns="" name="SuggestMetadata" displayname="Suggest Metadata" toolboxalias="suggestmetadata">
+  <parameters>
+   <param name="output_folder" displayname="Output folder" type="Required" direction="Input" datatype="Folder" expression="output_folder">
+    <dialogReference>&lt;p&gt;The folder where the tool keeps your answers and the profile of the data. It writes them into a subfolder named metadata. Use the same folder next time to load your answers again.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="map" displayname="Map" type="Required" direction="Input" datatype="String" expression="map">
+    <dialogReference>&lt;p&gt;The map to describe. The tool writes metadata for this map, its layers and its tables. The data itself is not changed.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="title_en" displayname="Title" type="Required" direction="Input" datatype="String" expression="title_en">
+    <dialogReference>&lt;p&gt;A short name that tells readers what the map shows, where and for which period.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="purpose_en" displayname="What the data is and what it is for" type="Required" direction="Input" datatype="String" expression="purpose_en">
+    <dialogReference>&lt;p&gt;One or two sentences on why the data exists and what it can be used for.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="owner" displayname="Owner" type="Required" direction="Input" datatype="String" expression="owner">
+    <dialogReference>&lt;p&gt;The organization or team that is responsible for the data. Do not enter the name of a person.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="update_frequency" displayname="Update frequency" type="Required" direction="Input" datatype="String" expression="update_frequency">
+    <dialogReference>&lt;p&gt;How often the data is updated.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="classification" displayname="Classification" type="Required" direction="Input" datatype="String" expression="classification">
+    <dialogReference>&lt;p&gt;Who may see the data. Choosing Public does not publish anything, and it does not remove personal data.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="topic_category" displayname="Topic category" type="Required" direction="Input" datatype="String" expression="topic_category">
+    <dialogReference>&lt;p&gt;The ISO 19115 topic that fits the data best.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="licence_id" displayname="Standard licence" type="Optional" direction="Input" datatype="String" expression="{licence_id}">
+    <dialogReference>&lt;p&gt;A standard licence for the data. Leave it empty when you enter your own terms.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="licence" displayname="Licence and terms of use" type="Optional" direction="Input" datatype="String" expression="{licence}">
+    <dialogReference>&lt;p&gt;Your own terms of use. Leave it empty when you choose a standard licence.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="area_en" displayname="Area covered" type="Optional" direction="Input" datatype="String" expression="{area_en}">
+    <dialogReference>&lt;p&gt;The place that the data covers, such as a city or a region.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="source" displayname="Data source" type="Optional" direction="Input" datatype="String" expression="{source}">
+    <dialogReference>&lt;p&gt;Where the data comes from, such as a survey or another organization.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="source_url" displayname="Source URL" type="Optional" direction="Input" datatype="String" expression="{source_url}">
+    <dialogReference>&lt;p&gt;The web address of the source. Do not enter a link that holds a key or a sign-in.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="edition" displayname="Edition" type="Optional" direction="Input" datatype="String" expression="{edition}">
+    <dialogReference>&lt;p&gt;The version or edition of the source.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="lineage" displayname="Processing history" type="Optional" direction="Input" datatype="String" expression="{lineage}">
+    <dialogReference>&lt;p&gt;How the data was made or changed, in a few sentences.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="contact" displayname="Public team contact" type="Optional" direction="Input" datatype="String" expression="{contact}">
+    <dialogReference>&lt;p&gt;A shared address or telephone number of a team. Do not enter the private contact of a person.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="limitations" displayname="Limitations" type="Optional" direction="Input" datatype="String" expression="{limitations}">
+    <dialogReference>&lt;p&gt;What the data should not be used for, and known errors or gaps.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="ai_use" displayname="AI use" type="Optional" direction="Input" datatype="String" expression="{ai_use}">
+    <dialogReference>&lt;p&gt;Whether others may use the data with AI. The metadata states it. It does not block anyone.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="keywords_en" displayname="Keywords (comma separated)" type="Optional" direction="Input" datatype="String" expression="{keywords_en}">
+    <dialogReference>&lt;p&gt;The words that readers would search for, with commas between them.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="fields" displayname="Field meanings" type="Optional" direction="Input" datatype="Value Table" expression="{fields}">
+    <dialogReference>&lt;p&gt;What each field means. The tool suggests a meaning from the name, the alias and the values. Check each one, and correct it or fill in an empty one.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="statistics" displayname="Include additional field statistics" type="Optional" direction="Input" datatype="Boolean" expression="{statistics}">
+    <dialogReference>&lt;p&gt;Reads the data once more to add details such as the median and the number of different values.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="geometry_check" displayname="Check geometry" type="Optional" direction="Input" datatype="Boolean" expression="{geometry_check}">
+    <dialogReference>&lt;p&gt;Looks for shapes with errors. It can take long on large layers.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="units" displayname="Units of measured fields" type="Optional" direction="Input" datatype="Value Table" expression="{units}">
+    <dialogReference>&lt;p&gt;The unit of each field that holds a measurement, such as m or kg.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="prohibit_copying" displayname="Prohibit scraping and copying" type="Optional" direction="Input" datatype="Boolean" expression="{prohibit_copying}">
+    <dialogReference>&lt;p&gt;Adds a notice that forbids scraping, bulk downloads and copies. It does not block anyone.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="standard_files" displayname="Also write DCAT-AP and Croissant files" type="Optional" direction="Input" datatype="Boolean" expression="{standard_files}">
+    <dialogReference>&lt;p&gt;Also writes one DCAT-AP file for data portals and one Croissant file for machine learning tools. Nothing is uploaded.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="dataset_page" displayname="Dataset page" type="Optional" direction="Input" datatype="String" expression="{dataset_page}">
+    <dialogReference>&lt;p&gt;The web address of the page that describes the data. The Croissant file needs it.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="published" displayname="Publication date (YYYY-MM-DD)" type="Optional" direction="Input" datatype="String" expression="{published}">
+    <dialogReference>&lt;p&gt;The day on which the data was published, such as 2026-02-07. The Croissant file needs it.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="version" displayname="Version of the data" type="Optional" direction="Input" datatype="String" expression="{version}">
+    <dialogReference>&lt;p&gt;The version number or name of the data.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="downloads" displayname="Download files" type="Optional" direction="Input" datatype="Value Table" expression="{downloads}">
+    <dialogReference>&lt;p&gt;For each layer, the web address that its file will have and the file on this computer. The tool reads the file to compute its checksum and does not open the address.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="rule_checks" displayname="List records that break a rule" type="Optional" direction="Input" datatype="Boolean" expression="{rule_checks}">
+    <dialogReference>&lt;p&gt;Writes a list of the records that break a domain, a subtype, a link or another rule. The list holds object IDs and no values. Tick it again for each run.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="shown_values" displayname="Show the values of these fields" type="Optional" direction="Input" datatype="Value Table" expression="{shown_values}">
+    <dialogReference>&lt;p&gt;Fields whose values the tool hides, because they may hold personal data. Tick a field to show its values in the metadata and the saved files. The tool cannot tell whether they name people, so read the values first.&lt;/p&gt;</dialogReference>
+   </param>
+  </parameters>
+  <summary>&lt;p&gt;Writes English metadata for a map, its layers and its tables. It reads the data, suggests what each field means and hides values that may be personal. You review the suggestions before the run. The data is not changed.&lt;/p&gt;</summary>
+  <usage>&lt;p&gt;Open a copy of the project, choose the folder and the map, and review the fields. After the run, read the metadata before you save or share the project. A suggestion can be wrong, and personal data can remain visible.&lt;/p&gt;</usage>
+ </tool>
+ <dataIdInfo>
+  <idCitation>
+   <resTitle>Suggest Metadata</resTitle>
+  </idCitation>
+  <idAbs>&lt;p&gt;Writes English metadata for a map, its layers and its tables. It reads the data, suggests what each field means and hides values that may be personal. You review the suggestions before the run. The data is not changed.&lt;/p&gt;</idAbs>
+  <searchKeys>
+   <keyword>metadata</keyword>
+  </searchKeys>
+ </dataIdInfo>
+ <distInfo>
+  <distributor>
+   <distorFormat>
+    <formatName>ArcToolbox Tool</formatName>
+   </distorFormat>
+  </distributor>
+ </distInfo>
+</metadata>

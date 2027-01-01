@@ -6,6 +6,8 @@
 
 The pictures show ArcGIS Pro with metadata that the tool wrote for an invented city: five layers and tables with 37 fields. The fields had no aliases, and nobody typed a meaning or a unit. The names were clear enough for the tool to write a meaning for all 37. Three of them, such as "Owner email", say no more than the name, so the run asks the author to review them. We planted four mistakes in the data, and it found them.
 
+The tool shows values only for fields that it knows to be harmless, such as a building type or an area. For the others it writes "Values not shown", and you can tick a field to show them.
+
 ![Metadata of the Buildings layer: a box about the map, a table with a meaning and values for each field, a box of things to check and a box of changes since the last run](docs/images/showcase-buildings.png)
 
 *The Buildings layer. The full geometry check is an option and was off.*
@@ -13,8 +15,8 @@ The pictures show ArcGIS Pro with metadata that the tool wrote for an invented c
 | In the data | What the tool writes |
 | --- | --- |
 | `num_floors`, `last_insp_date` | "Number of floors", "Date of the last inspection" |
-| `bldg_height_m` | "Building height", 3.2 to 39.7 m |
-| 38 heights of `-999` | "-999 means no value (38 records)". They stay out of the range. |
+| `bldg_height_m` | "Building height" in m. The heights are not shown, because the layer holds a hidden name of a person |
+| 38 heights of `-999` | "-999 means no value (38 records)" |
 | Code `2` in `bldg_type` | `2 = Commercial (118)`: the stored code, its label and the count |
 | `bldg_id` | "Key: different for every record" |
 | `district_id` holds text, `id` in Districts holds numbers | "Refers to id in Districts", although the name and type differ |
@@ -46,9 +48,13 @@ The pictures show ArcGIS Pro with metadata that the tool wrote for an invented c
 
 *The Permits table. `bldg_id` leads to the Buildings layer. The applicant's name and mobile number are not shown.*
 
+### It finds records that break your own rules
+
+A geodatabase can say which codes, ranges and subtypes are allowed. The tool warns when a field breaks them. Tick **List records that break a rule** to get a CSV file with the object ID of each such record, also for links to a missing record and for repeated keys. It never shows the values. See the [author guide](docs/author-guide.md).
+
 ### It opens with what a reader needs first
 
-![Start of the map metadata with the purpose, the layers, the period covered and a box about security and privacy](docs/images/showcase-map.png)
+![Start of the map metadata with the purpose, the layers, the revision date and a box about security and privacy](docs/images/showcase-map.png)
 
 *The start of the map description. The author ticked **Prohibit scraping and copying**, so it carries a warning. The warning does not block anyone.*
 
@@ -82,7 +88,7 @@ The pictures were taken in ArcGIS Pro 3.8 after the second run. To build a proje
 
 ### Output files
 
-For a map named **Park**, the tool writes `metadata/Park.json` for reusable answers and `metadata/Park.profile.json` for observed properties, field summaries and an answers digest. Use separate folders for unrelated maps. On a rerun, saved answers take priority over defaults.
+For a map named **Park**, the tool writes `metadata/Park.json` for reusable answers and `metadata/Park.profile.json` for observed properties, field summaries and an answers digest. With **List records that break a rule** ticked it also writes `metadata/Park.checks.csv`. To list the map in a data portal or a machine learning catalogue, tick **Also write DCAT-AP and Croissant files** under **Standard files**. See **Write DCAT-AP and Croissant files** in the [author guide](docs/author-guide.md). Use separate folders for unrelated maps. On a rerun, saved answers take priority over defaults.
 
 **Before editing or sharing** retain the selection criteria, especially for standalone tables in Pro 3.8. Recheck the selected rows after a run and when reopening a project. Inspect both JSON files and the project for confidential information. Automatic screening can miss sensitive content.
 
@@ -90,16 +96,17 @@ See the [author guide](docs/author-guide.md) for an example, privacy precautions
 
 ## Known limits
 
-- **Personal data can remain visible.** The tool screens names, aliases and values with rules. A person's name in free text, such as a notes field, or under an unrelated field name can stay in the project metadata and both JSON files. So can a plain `name` field beside only a phone number or email address. So can rare short forms of an owner field, such as `GRANTOR1_NAME`. Read every output before sharing it.
-- **Many fields still need you.** The tool leaves a meaning empty when it does not recognize the whole field name. In a trial on 1,213 public tables, about half of the fields stayed empty.
+- **Personal data can remain visible.** The tool screens names, aliases and values with rules. Fields that it does not know, such as notes, show no values until you tick them in the form. A person's name can still stay in a field that you tick, or in one that is named as a category or a place. Read every output before sharing it.
+- **Many fields still need you.** The tool leaves a meaning empty when it cannot explain the whole field name. In a trial on 8,887 public map layers, about 40% of the English field names stayed empty.
 - **Imagery is not supported.** Only feature layers and standalone tables are described. Raster and other layers are left out. The form and the run name them in a warning, but the description does not mention them.
-- **Arabic field names have limited support.** They are kept as written, and common Arabic labels for personal data are screened. The tool does not suggest a meaning from an Arabic name. Enter the meaning in English. A layer with an Arabic name is linked to other tables only by a shared field name. Arabic names were checked offline with invented data and not yet in ArcGIS Pro.
+- **Arabic field names have limited support.** They are kept as written, and Arabic labels for a person or their numbers are screened, in names and aliases. The tool suggests an English meaning when it knows every word of the name or alias, so long survey questions and rare words stay untranslated. An Arabic alias is also shown as it is in the description. In the same trial about half of the Arabic names stayed empty. A layer with an Arabic name is linked to other tables only by a shared field name. Arabic names were checked offline with invented data and not yet in ArcGIS Pro.
 - **Links between tables are suggestions.** Matching names and values are not proof of a relationship. Check each one.
-- **Some sources are not tested.** These are enterprise geodatabases, query layers and data with measures (M).
+- **Enterprise geodatabases have limits.** They were tested in SQL Server, Oracle and PostgreSQL with invented data. ArcGIS does not check the geometry of versioned layers, nor of `ST_Geometry` in Oracle, so the tool reports that check as failed. A layer added from the database is named `database.owner.table`. That name goes into the metadata, the JSON files and the list of broken rules, so rename the layer first. A short name also gives better suggestions. ArcGIS lists a few fields, such as `AREA` and `LEN`, as `database.owner.table.AREA`. The tool shows and saves that full name, and renaming the layer does not change it. ArcGIS may not give the alias of such a field, so type its meaning in the form.
+- **Some sources are not tested.** These are query layers and data with measures (M).
 
 ## Version
 
-This is version 0.1.0, an early release. The number is saved as `tool` in the profile. Version 1.0.0 is kept for when the tool works well on most data.
+This is version 0.2.0, an early release. The number is saved as `tool` in the profile. Version 1.0.0 is kept for when the tool works well on most data.
 
 ## Verification and licence
 

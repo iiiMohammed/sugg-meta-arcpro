@@ -129,3 +129,10 @@ def test_dataset_licences_have_their_own_links(data_licence):
     assert mdgen.check_answers(choice) == []
     assert mdgen.licence_url(choice).startswith("https://")
     assert "Apache-2.0" not in fieldrules.LICENCES
+
+
+@pytest.mark.parametrize("meaning, size", [
+    ("Area of the parcel in acres as calculated in GIS", True), ("Size of the parcel in acres", True), ("GIS calculated acreage of the parcel", True),
+    ("Deeded acreage of the parcel", False), ("Floor area of the building", False)])
+def test_a_longer_text_still_describes_the_whole_shape(meaning, size):
+    assert bool(fieldrules.size_of_shape(("acres", "", meaning), "acres", "polygons", "Parcels")) == size

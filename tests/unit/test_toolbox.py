@@ -8,6 +8,7 @@ import types
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from types import SimpleNamespace as Obj
+from xml.etree import ElementTree
 
 import pytest
 
@@ -325,6 +326,21 @@ def test_sensitive_field_meaning_hides_values_before_profiling(session, origin):
     assert all(f["personal"] for f in json.loads(session.profile.read_bytes())["layers"][0]["fields"])
 
 
+@pytest.mark.parametrize("text, personal", [("Whether the site can be visited", False), ("Name of the site owner", True)])
+def test_a_definition_in_the_source_reaches_the_form_and_the_profile(session, text, personal):
+    describe = session.arcpy.Describe
+    session.arcpy.Describe = lambda item: Obj(**vars(describe(item)), catalogPath="C:/data/sites.gdb/Sites")
+    xml = f"<metadata><eainfo><detailed><attr><attrlabl>KIND</attrlabl><attrdef>{text}</attrdef></attr></detailed></eainfo></metadata>"
+    session.arcpy.metadata = Obj(Metadata=lambda path: Obj(xml=xml))
+    proposal = session.toolbox._proposals([session.table], {})["Sites", "kind"]
+    assert proposal["meaning_en"] == text and proposal["personal"] == personal
+    session.run()
+    saved = session.profile.read_text(encoding="utf-8")
+    field = json.loads(saved)["layers"][0]["fields"][0]
+    assert field["meaning"] == {"text": text, "unit": "", "basis": "source metadata"} and field["personal"] == personal
+    assert "Open" not in saved + session.table.metadata.description and "_definition" not in saved
+
+
 def test_sensitive_layer_name_never_reaches_messages(session):
     session.table.longName = "Sites test@example.invalid"
     with pytest.raises(RuntimeError, match="Metadata not changed"):
@@ -414,7 +430,113 @@ def test_both_field_tables_are_saved_as_one_answer(session):
 
 
 def test_new_parameter_is_last_so_positions_stay_the_same(session):
-    assert [p.name for p in session.ps[-5:]] == ["fields", "statistics", "geometry_check", "units", "prohibit_copying"]
+    assert [p.name for p in session.ps[-12:]] == [
+        "fields", "statistics", "geometry_check", "units", "prohibit_copying",
+        "standard_files", "dataset_page", "published", "version", "downloads", "rule_checks", "shown_values"]
+
+
+def rename_alias(session, alias):
+    """Give the field `kind` an alias that says nothing about its values."""
+    session.arcpy.Describe(None).fields[0].aliasName = alias
+
+
+def test_a_tick_shows_the_values_of_one_field_and_is_saved(session):
+    rename_alias(session, "Batch")
+
+    def shown():
+        return "Open" in session.table.metadata.description and "Open" in session.profile.read_text(encoding="utf-8")
+
+    ticks = session.params["shown_values"]
+    session.run()
+    session.tool.updateParameters(session.ps)
+    assert ticks.values == [["Sites", "kind", "Batch (String)", False]]
+    assert not shown() and "shown_values" not in json.loads(session.answers.read_bytes())
+    ticks.values = [["Sites", "kind", "Batch (String)", True]]
+    session.run()
+    saved = json.loads(session.answers.read_bytes())
+    assert shown() and list(saved["shown_values"]) == ["Sites/kind"]
+    # Opening the form again keeps the tick, and another run writes the same files.
+    session.tool.updateParameters(session.ps)
+    assert ticks.values == [["Sites", "kind", "Batch (String)", True]]
+    session.run()
+    assert shown() and json.loads(session.answers.read_bytes()) == saved
+    # The tick was for a field called Batch, so another alias closes the field again.
+    rename_alias(session, "Reporter")
+    session.run()
+    assert not shown() and "shown_values" not in json.loads(session.answers.read_bytes())
+    session.answers.write_text(json.dumps(saved))
+    session.tool.updateParameters(session.ps)
+    assert ticks.values == [["Sites", "kind", "Reporter (String)", False]]
+
+
+def test_a_tick_warns_in_the_form_and_in_every_run(session):
+    rename_alias(session, "Batch")
+    session.run()
+    session.tool.updateParameters(session.ps)
+    ticks, warnings = session.params["shown_values"], []
+    ticks.setWarningMessage = warnings.append
+    session.tool.updateMessages(session.ps)
+    assert not warnings and not any("you ticked" in text for text in session.log)
+    ticks.values = [["Sites", "kind", "Batch (String)", True]]
+    session.tool.updateMessages(session.ps)
+    assert "kind in Sites (Batch (String))" in warnings[0] and "cannot tell whether they name people" in warnings[0]
+    session.run()
+    # The saved tick warns again, also when nobody touches the table.
+    session.tool.updateParameters(session.ps)
+    session.tool.updateMessages(session.ps)
+    assert len(warnings) == 2
+    session.log.clear()
+    session.run()
+    assert any("you ticked these fields: Sites/kind." in text for text in session.log)
+    for item in (session.table, session.m):
+        assert "No personal fields were found" not in item.metadata.description
+
+
+def test_the_run_names_the_fields_without_a_meaning(session):
+    rename_alias(session, "zq")
+    session.params["fields"].values = [["Sites", "kind", ""]]
+    session.run()
+    assert any("No meaning yet: Sites/" in text or "only repeats the field name: Sites/" in text for text in session.log)
+
+
+def test_every_entry_of_the_form_has_help(session):
+    root = ElementTree.parse(TOOL.with_name("suggest_metadata.SuggestMetadata.pyt.xml")).getroot()
+    shown = {entry.get("name"): entry for entry in root.iter("param")}
+    assert [(p.name, p.displayName, p.parameterType) for p in session.ps] == [
+        (name, entry.get("displayname"), entry.get("type")) for name, entry in shown.items()]
+    assert all(len(entry.findtext("dialogReference")) > 30 for entry in shown.values())
+    assert root.findtext("tool/summary") and root.findtext("tool/usage") and root.find("tool").get("name") == type(session.tool).__name__
+
+
+def test_shared_defaults_cannot_tick_a_field(session):
+    rename_alias(session, "Batch")
+    ticket = session.toolbox._proposals([session.table], {})["Sites", "kind"]["ticket"]
+    session.answers.parent.mkdir()
+    (session.answers.parent / "defaults.json").write_text(json.dumps({"fields": {}, "shown_values": {"Sites/kind": ticket}}))
+    session.run()
+    session.tool.updateParameters(session.ps)
+    assert session.params["shown_values"].values == [["Sites", "kind", "Batch (String)", False]]
+    assert "Open" not in session.profile.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("meaning", ["Name of the owner", "Name of the reporter", "Volunteer who planted the tree"])
+def test_a_field_flagged_as_personal_cannot_be_ticked(session, meaning):
+    rename_alias(session, "Batch")
+    session.params["shown_values"].values = [["Sites", "kind", "Batch (String)", True]]
+    session.params["fields"].values = [["Sites", "kind", meaning]]
+    session.run()
+    assert "shown_values" not in json.loads(session.answers.read_bytes())
+    assert "Open" not in session.profile.read_text(encoding="utf-8") + session.table.metadata.description
+    session.tool.updateParameters(session.ps)
+    assert not session.params["shown_values"].values
+
+
+@pytest.mark.parametrize("ticks", [[], {"Sites/kind": True}, {"Sites/kind": "yes"}, {"x@example.invalid/kind": "0" * 16}])
+def test_broken_ticks_are_refused(session, ticks):
+    session.answers.parent.mkdir()
+    session.answers.write_text(json.dumps({"format": 1, "fields": {}, "shown_values": ticks}))
+    with pytest.raises(session.toolbox._Problem):
+        session.toolbox._load(session.answers)
 
 
 def test_a_shared_default_is_named_as_the_basis(session):
@@ -703,3 +825,328 @@ def test_the_profile_holds_the_released_version(session):
     version = json.loads(session.profile.read_bytes())["tool"]
     assert version == session.toolbox.TOOL_VERSION and len(version.split(".")) == 3
     assert f"version {version}," in (TOOL.parents[1] / "README.md").read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def standard(session, tmp_path):
+    path = tmp_path / "private folder" / "sites.csv"
+    path.parent.mkdir()
+    path.write_text("kind,mobile\nOpen,\n")
+    session.params["standard_files"].value = True
+    session.params["dataset_page"].value = "https://example.org/sites"
+    session.params["published"].value = "2026-02-07"
+    session.params["downloads"].values = [["Sites", "https://example.org/sites.csv", str(path)]]
+    session.dcat = session.answers.parent / "Survey.dcat-ap.jsonld"
+    session.croissant = session.answers.parent / "Survey.croissant.jsonld"
+    return session
+
+
+def test_unticked_box_changes_nothing(session):
+    session.run()
+    before = session.answers.read_bytes(), session.profile.read_bytes()
+    assert "standard_files" not in json.loads(before[0]) and "downloads" not in json.loads(before[0])
+    assert sorted(path.name for path in session.answers.parent.iterdir()) == ["Survey.json", "Survey.profile.json"]
+    assert "Croissant" not in repr(session.log)
+
+
+def test_standard_files_beside_the_pair(standard, tmp_path):
+    standard.run()
+    record = json.loads(standard.croissant.read_bytes())
+    assert record["distribution"][0]["contentUrl"] == "https://example.org/sites.csv"
+    assert json.loads(standard.dcat.read_bytes())["@graph"][2]["dcat:distribution"]
+    outputs = [file.read_text(encoding="utf-8") for file in (standard.answers, standard.profile, standard.dcat, standard.croissant)]
+    assert "private folder" not in repr((outputs, standard.log)) and "not for disclosure" not in repr(outputs)
+    answers = json.loads(outputs[0])
+    assert answers["downloads"] == {"Sites": "https://example.org/sites.csv"} and answers["standard_files"] is True
+    standard.tool.updateParameters(standard.ps)
+    assert standard.params["standard_files"].value is True and standard.params["published"].value == "2026-02-07"
+    assert standard.params["downloads"].values == [["Sites", "https://example.org/sites.csv", ""]]
+
+
+def test_incomplete_croissant_is_removed_and_explained(standard):
+    standard.run()
+    standard.params["published"].value = None
+    standard.params["downloads"].values = [["Sites", "https://example.org/sites.csv", ""]]
+    standard.log.clear()
+    standard.run()
+    assert standard.dcat.exists() and not standard.croissant.exists()
+    message = next(line for line in standard.log if "Croissant" in line)
+    assert "Publication date" in message and "File on this computer for Sites" in message
+    standard.params["standard_files"].value = False
+    standard.log.clear()
+    standard.run()
+    assert "not updated" in repr(standard.log) and standard.dcat.exists()
+
+
+def test_only_its_own_files_are_replaced(standard):
+    standard.answers.parent.mkdir(exist_ok=True)
+    standard.croissant.write_text("{}")
+    with pytest.raises(RuntimeError, match="did not write"):
+        standard.run()
+    assert standard.croissant.read_text() == "{}" and not standard.answers.exists()
+
+
+@pytest.mark.parametrize("ending", [".json", ".profile.json", ".dcat-ap.jsonld", ".croissant.jsonld"])
+def test_an_output_is_no_download(standard, ending):
+    standard.run()
+    chosen = standard.answers.parent / ("Survey" + ending)
+    before = chosen.read_bytes()
+    standard.params["downloads"].values = [["Sites", "https://example.org/x", str(chosen)]]
+    with pytest.raises(RuntimeError, match="not a file that this tool writes"):
+        standard.run()
+    assert chosen.read_bytes() == before
+
+
+def test_unticked_box_ignores_other_files(session):
+    session.answers.parent.mkdir(exist_ok=True)
+    (session.answers.parent / "survey.croissant.jsonld").write_text("{}")
+    (session.answers.parent / "Survey.dcat-ap.jsonld").write_text("{}")
+    session.run()
+    assert session.answers.exists() and "Croissant" not in repr(session.log)
+
+
+PRIVATE_PARTS = [
+    "nora@example.org", "nora%40example.org", "nora%29@example.org", "nora%2540example.org", "t%3Bsig%3Dabc", "%30501112223",
+    "+447911123456", "%2B447911123456", "+33+6+12+34+56+78", "%2B33%2B6%2B12%2B34%2B56%2B78", "050+123+4567", "Bearer eyJhbGciOi.J9.abc", "Bearer%20eyJhbGciOi", "Basic%20bm9yYTpwYXNz", "Basic QWxhZGRpbg==",
+    "%2525252525252541"]
+
+
+@pytest.mark.parametrize("part", PRIVATE_PARTS)
+def test_private_file_names_are_refused(standard, tmp_path, part):
+    (tmp_path / (part + ".csv")).write_text("kind\nOpen\n")
+    standard.params["downloads"].values = [["Sites", "https://example.org/sites.csv", str(tmp_path / (part + ".csv"))]]
+    with pytest.raises(RuntimeError, match="Rename the download file"):
+        standard.run()
+
+
+@pytest.mark.parametrize("address", [
+    *(start + part for start in ("u/", "?a=", "t.csv#a=", "t.csv?a=b#c=") for part in PRIVATE_PARTS),
+    "?phone=050+123+4567", "?tel=+44%207911%20123456", "?u=https%3A%2F%2Fb.example%2Ft.csv%3FX-Amz-Signature%3Dabc",
+    "?u=postgres://reader:p%23ss@dbhost/trees", "?u=https%3A%2F%2Freader%3Ap%2523w%40db%2Fx", "?t%256Fken%253Dabc"])
+def test_private_addresses_are_refused(session, address):
+    for key in ("dataset_page", "download"):
+        with pytest.raises(session.toolbox._Problem):
+            session.toolbox._text("https://example.org/" + address, key)
+
+
+@pytest.mark.parametrize("address", [
+    "City%20Trees%2020260207.csv", "Trees%202026-02-07.csv", "Basic%20Services.csv", "Basic%20map/t.csv",
+    "?title=Basic+Services", "Trees+2026+02+07.csv", "?layers=1+2+3", "2026+02+07+10+30.csv", "10+20+30+40+50.csv", "?time=2026-02-07T10:00:00+03:00", "%D8%B4%D8%AC%D8%B1%2020260207", "100%25/a%zz"])
+def test_ordinary_encoded_addresses_are_accepted(standard, address):
+    standard.params["dataset_page"].value = "https://example.org/" + address
+    standard.params["downloads"].values = [["Sites", "https://example.org/" + address, ""]]
+    standard.run()
+    assert json.loads(standard.answers.read_bytes())["downloads"] == {"Sites": "https://example.org/" + address}
+
+
+def test_an_older_source_address_still_loads(session):
+    session.params["source_url"].value = "https://example.org:port/x"
+    session.run()
+    session.tool.updateParameters(session.ps)
+    session.run()
+    assert session.params["source_url"].value == "https://example.org:port/x"
+
+
+def test_a_layer_has_one_download_row(standard):
+    standard.params["downloads"].values = [["Sites", "https://example.org/a.csv", ""], ["Sites", "", ""]]
+    with pytest.raises(RuntimeError, match="once each"):
+        standard.run()
+
+
+def test_unticked_box_ignores_an_old_download_row(session):
+    session.params["downloads"].values = [["Gone", "https://example.org/a.csv", ""]]
+    session.run()
+    assert "downloads" not in json.loads(session.answers.read_bytes())
+
+
+def test_an_own_file_with_a_byte_order_mark_is_replaced(standard):
+    standard.run()
+    before = standard.croissant.read_bytes()
+    standard.croissant.write_bytes(b"\xef\xbb\xbf" + before)
+    standard.run()
+    assert standard.croissant.read_bytes() == before
+
+
+def test_plain_version_number_in_defaults(session):
+    session.toolbox.ORG_DEFAULTS.write_text('{"version": 2, "owner": "Area"}')
+    session.tool.updateParameters(session.ps)
+    assert session.params["owner"].value == "Area" and session.params["version"].value == "2"
+
+
+@pytest.mark.parametrize("remove", [False, True])
+def test_failed_run_restores_all_four_files(standard, monkeypatch, remove):
+    standard.run()
+    files = standard.answers, standard.profile, standard.dcat, standard.croissant
+    before = [file.read_bytes() for file in files]
+    standard.params["title_en"].value = "Updated"
+    if remove:
+        standard.params["published"].value = None
+    def fail(*args):
+        assert standard.croissant.exists() is not remove
+        raise RuntimeError("Private test marker")
+    monkeypatch.setattr(standard.toolbox, "write_metadata", fail)
+    with pytest.raises(RuntimeError):
+        standard.run()
+    assert [file.read_bytes() for file in files] == before
+    assert not list(standard.answers.parent.glob(".metadata_*"))
+
+
+@pytest.mark.parametrize("key,value", [
+    ("published", "07/02/2026"), ("published", "20260207"), ("dataset_page", "file:///c:/x"), ("dataset_page", "http://[::1"), ("dataset_page", "https://a b.org"),
+    ("dataset_page", "https://a.org:x/"), ("dataset_page", "https://m\u00fcnchen.example/"),
+    ("dataset_page", "https://a<b.org/"), ("dataset_page", "https://a\tb.org/"),
+    *(entry for hidden in ("u/nora%40example.org/t.csv", "?u=https%3A%2F%2Fb.example%2Ft.csv%3FX-Amz-Signature%3Dabc",
+                           "?t%256Fken%253Dabc", "?phone=050+123+4567", "?a=Bearer%20abc", "%2525252525252541")
+      for entry in (("dataset_page", "https://example.org/" + hidden),
+                    ("downloads", [["Sites", "https://example.org/" + hidden, ""]]))),
+    ("dataset_page", "https://example.org/?token=marker"),
+    ("downloads", [["Other", "https://example.org/x.csv", ""]]), ("downloads", [["Sites", "sites.csv", ""]]),
+    ("downloads", [["Sites", "https://example.org/x.csv?sig=marker", ""]]),
+    ("downloads", [["Sites", "https://example.org/x.csv", "/no/such/marker.csv"]]),
+])
+def test_invalid_standard_entries_write_nothing(standard, key, value):
+    setattr(standard.params[key], "values" if key == "downloads" else "value", value)
+    with pytest.raises(RuntimeError, match="Metadata not changed"):
+        standard.run()
+    assert not standard.answers.exists() and not vars(standard.m.metadata) and "marker" not in repr(standard.log)
+
+
+@pytest.mark.parametrize("bad", ['{"downloads":[]}', '{"downloads":{"Sites":1}}', '{"standard_files":"yes"}', '{"published":"soon"}'])
+def test_invalid_saved_standard_entries_are_kept(session, bad):
+    session.answers.parent.mkdir()
+    session.answers.write_text(bad)
+    session.tool.updateParameters(session.ps)
+    assert not session.params["owner"].value and session.answers.read_text() == bad
+
+
+@pytest.mark.parametrize("checked", [False, True])
+def test_the_row_number_is_named_when_no_field_is_a_key(session, checked):
+    session.params["rule_checks"].value = checked
+    fields = [Obj(name=name, aliasName=name, type=kind, domain="") for name, kind in (
+        ("FID", "OID"), ("kind", "String"), ("mobile", "String"))]
+    session.arcpy.Describe = lambda _: Obj(fields=fields)
+    session.run()
+    text = session.table.metadata.description
+    assert "No field was recognized as the identifier of a record. It may need more than one field. The row number FID identifies a record only in this source" in text
+    assert "global ID" not in text and "_system" not in session.profile.read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def ruled(session):
+    """One of two records holds a code that the domain of the field does not list."""
+    domain = Obj(name="Kind", domainType="CodedValue", codedValues={"Open": "Open"})
+    fields = [Obj(name=k, aliasName=k, type="String", domain="Kind" if k == "kind" else "") for k in ("kind", "mobile")]
+    session.arcpy.Describe = lambda _: Obj(fields=fields, path="inventory.gdb")
+    session.arcpy.da.ListDomains = lambda _: [domain]
+    first = session.arcpy.da.SearchCursor
+
+    def cursor(item, headings):
+        if headings[0] != "OID@":
+            return first(item, headings)
+        assert item.selection is None and not item.removed and headings == ["OID@", "kind"]
+        return contextlib.nullcontext(iter([(7, "Open"), (8, "Closed")]))
+
+    session.arcpy.da.SearchCursor = cursor
+    session.params["rule_checks"].value = True
+    session.list = session.answers.parent / "Survey.checks.csv"
+    return session
+
+
+def test_a_personal_object_id_is_never_written(ruled):
+    fields = [Obj(name="national_id", aliasName="national_id", type="OID"), *ruled.arcpy.Describe(None).fields]
+    ruled.arcpy.Describe = lambda _: Obj(fields=fields, path="inventory.gdb")
+    first = ruled.arcpy.da.SearchCursor
+    ruled.arcpy.da.SearchCursor = lambda item, headings: (
+        contextlib.nullcontext(iter([("Open",), ("Closed",)])) if headings == ["kind"] else first(item, headings))
+    ruled.run()
+    assert ruled.list.read_bytes() == b"\xef\xbb\xbflayer,object_id,field,broken_rule\r\n"
+    layer, = json.loads(ruled.profile.read_bytes())["layers"]
+    assert layer["rule_checks"] == [{"field": "kind", "rule": "code", "records": 1, "listed": 0}]
+    assert "layers whose record number is missing or personal" in repr(ruled.log)
+
+
+def test_records_that_break_a_rule_are_listed(ruled):
+    ruled.run()
+    assert ruled.list.read_bytes() == (b"\xef\xbb\xbflayer,object_id,field,broken_rule\r\n"
+                                       b"Sites,8,kind,Code not in the domain\r\n")
+    layer, = json.loads(ruled.profile.read_bytes())["layers"]
+    assert layer["rule_checks"] == [{"field": "kind", "rule": "code", "records": 1, "listed": 1}]
+    assert "Values that break a domain, a subtype or the order of two dates: 1." in repr(ruled.log) and ruled.selection == {2}
+    assert "kind: 1 record with a code" in ruled.table.metadata.description
+    assert "rule_checks" not in json.loads(ruled.answers.read_bytes())
+    before = ruled.list.read_bytes(), ruled.profile.read_bytes()
+    ruled.run()
+    assert (ruled.list.read_bytes(), ruled.profile.read_bytes()) == before
+
+
+def test_without_the_box_no_list_is_written(ruled):
+    ruled.params["rule_checks"].value = False
+    ruled.run()
+    assert not ruled.list.exists() and "rule_checks" not in ruled.profile.read_text()
+    assert "kind: 1 record with a code" in ruled.table.metadata.description
+    ruled.params["rule_checks"].value = True
+    ruled.run()
+    ruled.params["rule_checks"].value = False
+    ruled.log.clear()
+    ruled.run()
+    assert ruled.list.exists() and "was not updated" in repr(ruled.log)
+
+
+def test_a_list_of_another_origin_is_kept(ruled):
+    ruled.answers.parent.mkdir()
+    ruled.list.write_text("my,own,list\n")
+    with pytest.raises(RuntimeError, match="did not write"):
+        ruled.run()
+    assert ruled.list.read_text() == "my,own,list\n" and not ruled.answers.exists()
+
+
+@pytest.mark.parametrize("both", [False, True])
+def test_a_failure_restores_the_list(ruled, monkeypatch, both):
+    ruled.params["standard_files"].value = both
+    ruled.run()
+    files = sorted(ruled.answers.parent.iterdir())
+    before = [file.read_bytes() for file in files]
+    assert len(files) == (4 if both else 3)
+    ruled.params["title_en"].value = "Updated"
+    monkeypatch.setattr(ruled.toolbox, "write_metadata", lambda *args: 1 / 0)
+    with pytest.raises(RuntimeError):
+        ruled.run()
+    assert sorted(ruled.answers.parent.iterdir()) == files and [file.read_bytes() for file in files] == before
+
+
+def test_a_failed_check_is_reported(ruled):
+    first = ruled.arcpy.da.SearchCursor
+
+    def cursor(item, headings):
+        if headings[0] == "OID@":
+            raise RuntimeError("private diagnostic")
+        return first(item, headings)
+
+    ruled.arcpy.da.SearchCursor = cursor
+    ruled.run()
+    assert "Some rules were not checked in Sites" in repr(ruled.log) and "No record breaks" not in repr(ruled.log)
+    assert "private diagnostic" not in repr(ruled.log) + ruled.profile.read_text()
+
+
+def test_a_rule_of_a_personal_field_is_not_denied(ruled):
+    ruled.params["fields"].values = [["Sites", "kind", "Owner name"]]
+    ruled.run()
+    assert "personal fields that were not checked: 1" in repr(ruled.log)
+    assert "found no rule" not in repr(ruled.log) and "No record breaks" not in repr(ruled.log)
+
+
+def test_a_default_for_the_bare_name_protects_a_field_with_its_table_before_it(session):
+    full = "smt.Sites.AREA"
+    fields = [Obj(name=name, aliasName=name, type="String", domain="") for name in ("kind", full)]
+    session.arcpy.Describe = lambda _: Obj(fields=fields, catalogPath="C:/x/dev.sde\\smt.Sites")
+    session.arcpy.da.SearchCursor = lambda *_: contextlib.nullcontext(iter([("Open", "Quillon Vexley")]))
+    session.answers.parent.mkdir()
+    (session.answers.parent / "defaults.json").write_text(json.dumps({"fields": {"AREA": {"meaning_en": "Name of the owner"}}}))
+    typed = {key: item.value for key, item in session.params.items() if item.value}
+    session.tool.updateParameters(session.ps)
+    for key, value in typed.items():
+        session.params[key].value = value
+    session.run()
+    field = json.loads(session.profile.read_bytes())["layers"][0]["fields"][1]
+    assert field["name"] == full and field["personal"]
+    assert "Vexley" not in session.profile.read_text() + repr((vars(session.table.metadata), session.log))

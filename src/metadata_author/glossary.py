@@ -6,7 +6,8 @@ field names. FOREIGN translates names of one language. STANDARDS holds the field
 formats, each used only when enough names of its signature occur together. DETAILS adds their documented
 units and date roles. KEYS names the field that identifies a record in each format.
 """
-PLAIN = frozenset("""
+# These words are complete. One of them before _id is no short form for the name of a table.
+COMMON = frozenset("""
 abbreviated abbreviation about above accepted access accessibility accessible accident according account accounting
 accounts accuracy acquisition acreage acres acronym across act action active activities activity actual actually
 added addition additional address addresses adjacent adjusted administered administration administrative admitted
@@ -29,89 +30,89 @@ cannot canopy capacity capital captured car card care cargo carrier cars case ca
 categories categorized category cause caused causes cave cell cemetery census center centerline central centroid
 century certain certificate certification certified chair change changed changes changing channel character
 characteristic characteristics characters charge charged charges charter check checksum chicago child children
-chlorine church circumference cited city citywide civil claim class classes classification classifications classified cleaning
-clearance client cliff climate clinic close closed closes closest closing closure coast coastal code coded codes
-collect collected collection college color colour column columns combination combined combines combustion command
-comment comments commercial commission commitment committed committee committees common commonly communication
-communities community company comparable compared compensation complainant complaint complaints complete completed
-completion complex compliance component components composed computer concatenation condition conditions condominium
-conducted conductivity confidence configuration confirmed congestion congressional connection consider considered
-consist consistent consisting consolidate constituent construction consumption contact contain contained containing
-contains content continent continuing contour contract contracted contractor contractors contracts contractual
-contribution contributions control controlled cooling cooperative coordinate coordinates copy copyright corner
-corporate corporation correct corrected correlation correspond corresponding corresponds corridor cost costs could
-council count counted counties country counts county course court coverage covered covid crash create created
-creation credit crew crime critical crop cross crossing crosswalk crown crude culvert cumulative curb currency
-current currently cycle daily dam damage damaged damages data database dataset datasets date dates datetime datum
-day days death deaths decade december decennial decimal decision declared dedicated deed default defendant defined
-defines definition definitions definitively degree degrees deleted delivery demand demographic demolition denotes
-density department departments dependent deposit depth derived describe described describes describing description
-descriptions descriptive design designated designates designation destroyed detail detailed details determination
-determine determined determines developed development developments device devices diameter dictionary differ
-difference differences different differentiate differentiates digit digits dimension dimensions dip direct direction
-directions directly disabilities disaster discharge discipline disclosure discrete discretionary disengaged dispatch
-dispatched display displayed displays disposition dissolved distance distinct distinguishes distribution district
-districts ditch divided division divisions document documents does dog doing dollar dollars domain domestic done
-dose doses dot double down download downstream drain drainage draw driver driveway driving drop dropped drug due
-duration during duty dwelling each earlier earthquake easement easily east economic edge edited edition education
-educational effect effective either elapsed elected election elections electric electricity electronic
-electronically elevation eligibility eligible email embankment emergency emissions employed employee employees
-employer employment empty enabled enclosed end ended ending ends energy enforcement engaged english enrolled
-enrollment enter entered entire entity entrance entry environment equal equator equipment equivalent erosion error
-errors established establishment estate estimate estimated estimates estuary ethnicity evacuation even event every
-exact exam example examples exception excess excluded excluding exclusive exempt exemption existing exists expected
-expenditure expenditures expense expenses expiration expire expired expires expiry exposed exposure expressed
-extended extension extent external extra extras facilities facility facing factory fair fall falls false families
-family fare farm fatalities fatality fault fax feature features federal fee feed fees feet felony female fence ferry
-field fields fifth file filed filer files filing final finance financial find finding finish fire firm first fiscal
-fishing fitness five fixed flag flashing fleet flight flood floor floors flora flow folder follow followed following
-follows food footage footing footnote footprint for force foreign forest form formal format formation formatted
-forms forward found foundation fountain four fourth franchise francisco free frequency from front frontage fuel full
-fully function functional functions fund funded funding funds further future gain garage garbage gas gate gender
-general generally generate generated geographic geographical geography geometry get given gives glacier glass global
-goal goods governing government gps grade grades granted grants grass gravel greater green grid gross ground
-groundwater group grouping groups habitat had half harbor harbour has have having hawaiian hazard head headcount
-header heading headline health heard hearing heating hectare height held help here hierarchy high highest highway
-hill hire hired hispanic historic hold holder holding home homeowners homicide horizontal hospital host hotel hour
-hours house household households houses housing how however human hundred hybrid hydrant ice id identification
-identified identifier identifiers identifies identify identifying illinois illness image imaged immediate
-immediately improvement in inactive incident include included includes including income incurred independent index
-indexing indian indicate indicated indicates indicating indication indicator individual individuals indoor
-industrial industry influenza information infrastructure initial initially initiative injured injuries injury inlet
-inner input inside inspected inspection inspections inspector install installation installed instance instead
-instructions instrument insurance insured intake integers intended intensity intensive interest internal
-international intersecting intersection intersections interstate interval into inventory invert investigation
-involved involving is island islander isolated issuance issue issued issues issuing item items its january job jobs
-judge judicial july junction june jurisdiction jurisdictions key kind kinds known label labor laboratory lag lake
-land landing landlord landmark landslide lane lanes language larger largest last latest latin latitude latitudinal
-law lawmaking layer leading leaf learners least led left legacy legal legally legislating legislative length less
-letter letters level levels levied library licence license licensed licensee licensing life light lights like limit
-limited limits line linear lines link linked links lion list listed listing lists lithology lives livestock living
-loaded loan lobbying lobbyist local located location locations long longer longitude longitudinal loss lost lot lots
-low lower lowest made magnitude mail mailing main maintained maintains maintenance major make maker making male
-managed management manager managing manhattan manhole manner manual manufacturer many map mapped mapping maps marine
-marked marker market mass master match material materials matter matters maximum may mayor mean meaning means
-measure measured measurement measures medallion median medical meet meeting member members memory merged meridian
-metal meter metered meters method metric metro mid middle might mile milepost miles mineral minimum minor minute
-minutes miscellaneous missing mixed mobile mode model modification modified monday money monitoring month monthly
-months monument more morning mosque most motor mountain mounted movement multi multiple municipal municipality
-museum must nad name named names narrative national nationality native natural nature navigation near nearby nearest
-necessarily necessary need needed needs neighborhood neighborhoods neighbour neighbourhood net network never new
-next night nine nitrate no node non none normal normalized north not note noted notes notice notification now null
-number numbered numbers numeric numerical object objects observation observations observed observer occupancy
-occupation occupied occur occurred occurrence occurring occurs ocean october of off offence offense offer office
-officer officers official officials oft often old older on once one online only onset open opened opening operable
-operate operated operates operating operation operational operations operator opposed opposing option optional
-options or order orders ordinance organization organizational organizations orientation origin original originally
-other others otherwise our out outcome outdoor outer outlet outside over overall overlapping overlay overnight
-overview own owned owner ownership oxygen pacific page paid pair paper par paragraph parcel parcels parent park
-parking parks part partial partially participating particular parties partner parts party passed passenger
-passengers passing past pasture path pathway patient patrol pavement pay payment payments peak pedestrian penal
-pending people per percent percentage perform performance performed performing perimeter period permanent permit
-permits permitted permitting persistent person personal persons pertinent petition pharmacy phase phone photo
-physical physically picked pickup picture pin pipe pipeline pixel place placement plaintiff plan plane planned
-planning plans plant plat plate platform play playground please plug plumbing plunge plus pneumonia point points
-pole police policy political polygon pond pool pools poor populated population port portal portion position
+chlorine church circumference cited city citywide civil claim class classes classification classifications
+classified cleaning clearance client cliff climate clinic close closed closes closest closing closure coast coastal
+code coded codes collect collected collection college color colour column columns combination combined combines
+combustion command comment comments commercial commission commitment committed committee committees common commonly
+communication communities community company comparable compared compensation complainant complaint complaints
+complete completed completion complex compliance component components composed computer concatenation condition
+conditions condominium conducted conductivity confidence configuration confirmed congestion congressional connection
+consider considered consist consistent consisting consolidate constituent construction consumption contact contain
+contained containing contains content continent continuing contour contract contracted contractor contractors
+contracts contractual contribution contributions control controlled cooling cooperative coordinate coordinates copy
+copyright corner corporate corporation correct corrected correlation correspond corresponding corresponds corridor
+cost costs could council count counted counties country counts county course court coverage covered covid crash
+create created creation credit crew crime critical crop cross crossing crosswalk crown crude culvert cumulative curb
+currency current currently cycle daily dam damage damaged damages data database dataset datasets date dates datetime
+datum day days death deaths decade december decennial decimal decision declared dedicated deed default defendant
+defined defines definition definitions definitively degree degrees deleted delivery demand demographic demolition
+denotes density department departments dependent deposit depth derived describe described describes describing
+description descriptions descriptive design designated designates designation destroyed detail detailed details
+determination determine determined determines developed development developments device devices diameter dictionary
+differ difference differences different differentiate differentiates digit digits dimension dimensions dip direct
+direction directions directly disabilities disaster discharge discipline disclosure discrete discretionary
+disengaged dispatch dispatched display displayed displays disposition dissolved distance distinct distinguishes
+distribution district districts ditch divided division divisions document documents does dog doing dollar dollars
+domain domestic done dose doses dot double down download downstream drain drainage draw driver driveway driving drop
+dropped drug due duration during duty dwelling each earlier earthquake easement easily east economic edge edited
+edition education educational effect effective either elapsed elected election elections electric electricity
+electronic electronically elevation eligibility eligible email embankment emergency emissions employed employee
+employees employer employment empty enabled enclosed end ended ending ends energy enforcement engaged english
+enrolled enrollment enter entered entire entity entrance entry environment equal equator equipment equivalent
+erosion error errors established establishment estate estimate estimated estimates estuary ethnicity evacuation even
+event every exact exam example examples exception excess excluded excluding exclusive exempt exemption existing
+exists expected expenditure expenditures expense expenses expiration expire expired expires expiry exposed exposure
+expressed extended extension extent external extra extras facilities facility facing factory fair fall falls false
+families family fare farm fatalities fatality fault fax feature features federal fee feed fees feet felony female
+fence ferry field fields fifth file filed filer files filing final finance financial find finding finish fire firm
+first fiscal fishing fitness five fixed flag flashing fleet flight flood floor floors flora flow folder follow
+followed following follows food footage footing footnote footprint for force foreign forest form formal format
+formation formatted forms forward found foundation fountain four fourth franchise francisco free frequency from
+front frontage fuel full fully function functional functions fund funded funding funds further future gain garage
+garbage gas gate gender general generally generate generated geographic geographical geography geometry get given
+gives glacier glass global goal goods governing government gps grade grades granted grants grass gravel greater
+green grid gross ground groundwater group grouping groups habitat had half harbor harbour has have having hawaiian
+hazard head headcount header heading headline health heard hearing heating hectare height held help here hierarchy
+high highest highway hill hire hired hispanic historic hold holder holding home homeowners homicide horizontal
+hospital host hotel hour hours house household households houses housing how however human hundred hybrid hydrant
+ice id identification identified identifier identifiers identifies identify identifying illinois illness image
+imaged immediate immediately improvement in inactive incident include included includes including income incurred
+independent index indexing indian indicate indicated indicates indicating indication indicator individual
+individuals indoor industrial industry influenza information infrastructure initial initially initiative injured
+injuries injury inlet inner input inside inspected inspection inspections inspector install installation installed
+instance instead instructions instrument insurance insured intake integers intended intensity intensive interest
+internal international intersecting intersection intersections interstate interval into inventory invert
+investigation involved involving is island islander isolated issuance issue issued issues issuing item items its
+january job jobs judge judicial july junction june jurisdiction jurisdictions key kind kinds known label labor
+laboratory lag lake land landing landlord landmark landslide lane lanes language larger largest last latest latin
+latitude latitudinal law lawmaking layer leading leaf learners least led left legacy legal legally legislating
+legislative length less letter letters level levels levied library licence license licensed licensee licensing life
+light lights like limit limited limits line linear lines link linked links lion list listed listing lists lithology
+lives livestock living loaded loan lobbying lobbyist local located location locations long longer longitude
+longitudinal loss lost lot lots low lower lowest made magnitude mail mailing main maintained maintains maintenance
+major make maker making male managed management manager managing manhattan manhole manner manual manufacturer many
+map mapped mapping maps marine marked marker market mass master match material materials matter matters maximum may
+mayor mean meaning means measure measured measurement measures medallion median medical meet meeting member members
+memory merged meridian metal meter metered meters method metric metro mid middle might mile milepost miles mineral
+minimum minor minute minutes miscellaneous missing mixed mobile mode model modification modified monday money
+monitoring month monthly months monument more morning mosque most motor mountain mounted movement multi multiple
+municipal municipality museum must nad name named names narrative national nationality native natural nature
+navigation near nearby nearest necessarily necessary need needed needs neighborhood neighborhoods neighbour
+neighbourhood net network never new next night nine nitrate no node non none normal normalized north not note noted
+notes notice notification now null number numbered numbers numeric numerical object objects observation observations
+observed observer occupancy occupation occupied occur occurred occurrence occurring occurs ocean october of off
+offence offense offer office officer officers official officials oft often old older on once one online only onset
+open opened opening operable operate operated operates operating operation operational operations operator opposed
+opposing option optional options or order orders ordinance organization organizational organizations orientation
+origin original originally other others otherwise our out outcome outdoor outer outlet outside over overall
+overlapping overlay overnight overview own owned owner ownership oxygen pacific page paid pair paper par paragraph
+parcel parcels parent park parking parks part partial partially participating particular parties partner parts party
+passed passenger passengers passing past pasture path pathway patient patrol pavement pay payment payments peak
+pedestrian penal pending people per percent percentage perform performance performed performing perimeter period
+permanent permit permits permitted permitting persistent person personal persons pertinent petition pharmacy phase
+phone photo physical physically picked pickup picture pin pipe pipeline pixel place placement plaintiff plan plane
+planned planning plans plant plat plate platform play playground please plug plumbing plunge plus pneumonia point
+points pole police policy political polygon pond pool pools poor populated population port portal portion position
 positions positive possession possible post postal posted postmark potential potentially pounds poverty power
 precinct precipitation precision predicted preferred premise presence present presented preservation presidents
 pressure prevalence previous previously price primarily primary prime principal prior priority privacy private
@@ -164,44 +165,289 @@ weekend weekly weeks weight well went were west wetland what wheelchair when whe
 whole wholesale whose why width wildfire will wind winning wire with within without word work worked worker workers
 working works world would written yard year years yes yet yield you young your zero zeros zone zones zoning zoom
 """.split())
-SHORT = {'abbr': 'abbreviation',
+PLAIN = COMMON | frozenset("""
+abandon abandoned abandonment abated abatement abduction ability absence absences absent absolute abstract abuse
+abutments academic academy acceleration accept acceptance accepts accessed acclaimed accommodation accomplished
+accountability accreditation accrued accumulated accumulation accused achieved achievement acid acquired actions
+activated activation actor actuarial acute adapter addenda adders adequacy adequate adipose adjunct adjust
+adjustment adjustments administering administrator admission admissions adolescent adopt adoption advanced adverse
+advertising advice advisories aeration aerial affected affecting affiliation affirmative african aged agenda
+aggravated aggregation aggressive aging agree agreed agreements agricultural agriculture ahead aids aircraft airline
+alarms alcohol alert alerted alias aliases align alignment alleged alley allocation allotment allowable allowance
+allowed alter alteration alterations altered amalgamated ambulance ambulances ambulatory amend amendments amenities
+amenity analytic anchor ancient ancillary angler annex annexation annexed anniversary annotation announced
+announcement annually anode anomaly answer answered antenna apparatus apparent appeal appellation appendix appliance
+appliances applicator appraisal appraised approach approaches appropriation april aquatic arabic arable arch archery
+architect architectural architecture archive archived arms arrested arresting arrests arrival arrive arrow arson
+arthritis article articles articulated artificial artist arts asbestos asphalt asphyxia assaults assess assessments
+assign assistant assisted assisting associate associates asthma athletic atlas atmospheric attach attachment
+attachments attainment attempt attend attending attenuation attributions attrition auction auctioned audience audit
+authorised authorities authorization automation autonomous autos auxiliary avail availability aviation avoided
+awarding axle baby bachelor bachelors background backing backlog backstop backup badge bags baited ball ballots
+bandwidth banks bare barrel barrels barriers baseball baseline basins basketball batch bath bathroom baths battalion
+batteries beacon beam bedrock bedroom behavior bells belt benches benchmark beneficiaries beneficiary benefit better
+beverages bias bicycling bicyclist bicyclists bidder bids bike bikes bikeway biking bilingual billed billion
+biodiversity biological bird birthday births biweekly blackmail blanket blender blends blind bloc blow blue blurred
+boarded boarding boat boating boats bodies boiler bolts bonding bonds bonnet bonus booking bookmarks books boot
+border born borrowers botanical bottle bottles bounce bowling boxes boxing boys bracket brake brakemen brakes brand
+branding breach breadth break breakdown breaker breaks breast breeding bribery bride bridges bright brightness broad
+broadband broker brush budgeted buff buffered build builder bulb bulk bulletin bumpers bundle burial buried burn
+burned burning button buyer buying bylaw bypass byte bytes cabin cabinet cabinets caboose caller calls camera
+cameras camp campfire campfires campground camping cancel canceled cancellation cancer cannabis canoe canoeing cans
+canteen capabilities capability capable capacities caps caption capture carbon cardinal cardiovascular cards career
+carousel carport carried carriers carry cart carts carver casing casino cast casting casualties catalog catch
+catering cattle ceiling cells cent centers centre certainty certificates certifying cervical chain chains challenge
+chamber chance chapter charger charging charity chart checked checkout checkouts checks checkup chemical chest chief
+childcare childhood chill chilled chimney china chinese chlorophyll choice chronic chronically cigarette circle
+circuit circuits circulation circumstance circumstances citation citations cite cities citizen citizenship civic
+civilian claimant claimed claims classed classroom classrooms clay clean cleaned cleanup clear cleared clearing
+clerk clients climbing clinical clinics clipped clock closeout clothing cloud club cluster coal coarse coastline
+coat coating cock coefficient cognition cognitive cohort cold collar collateral collecting collections collective
+collector colleges collision collisions colon comb commence commissioned commissioner commissioning commit
+commitments commodities commodity communications commute commuter commuting companies compatible competitive
+completeness complexity compliant comply composite composition compound compression computed concatenated
+concentration concept concern concerns concession conclusion concrete concurrent conditional conditioning condo
+condoms conduct conductor conduit cone conference confidential confirmation conflict conforming congress conifer
+connect connected connecting connections connector connects consent consequence conservation consideration
+consolidated consolidation constituency constraint constraints construct constructed constructor consult consultant
+consultation consumed consumer contacted contacts container containers containment contaminants contaminated
+contamination contents contest context continued continuous contraband contrast contributing contributor controller
+controlling controls convention conversion converted convey conveyance conveyances conveyed cooking coordination
+copies core cores corn correction corrections corrective correspondent corrosion councillor counselor counter
+counterfeiting counting countries couple coupon courses courtesy courts covenant cover covering covers crack
+cracking craft crane creator credential credits creek crest cricket crimes criminal crisis criteria crops croquet
+crossed crossings crossroad crowd cruise cubic cuisine cultural culture curbs cure cured curve curved curves
+custodial custodian custody custom customer customers customs cutoff cutting cycles cycling cyclist cyclists dams
+dangerous dark dash dashboard datatype daylight daytime dead deadline dealer debarment debris debt decal deceased
+decided deck decks declaration decode decommission decommissioned decrease dedication deductions deeded deepest deer
+defect defects defendants defense deferred deficiencies deficiency deficit degradation delay deletion delinquent
+delivered delta demo demolish demolished demonstration denial denied denomination denominator dental depart
+departure dependency deposited deposits depot depreciation depression deprivation deprived derailed derailment
+derailments derivation descriptor designed designer desktop destination destruction detached detect detection
+detector detectors detention detour develop developer developmental deviation diabetes diagnosis diagram dial
+diamond diesel difficulty digital digitized digitizing dining dioxide diploma directional director directorate dirty
+disability disabled disabling disadvantaged disbursement discharges disciplinary disciplined disclaimer disconnect
+disconnected discontinued discount discover discovered discovery disease diseases dismissed disorder dispensed
+dispenser dispensing displaced displacement disposal disposed dispositions disputed disruptive dissolution dissolve
+distinction distracted distressed distributed ditches dive divergence divers diverse diversion diversity diverted
+diving dock docket docks docs doctor doctoral documentation documented dogs dome domes dominant donor door doors
+dormitory downtown draft draining drains drawing drawn drill drilled drilling drink drinking drive driven drivers
+dropouts drought drove drugs drying dual duct dugout dummy dump dumping duplex duplicate duplicated dust duties
+dwellings dynamic earliest early earned earnings earth ease eastern eating ecological economically economy ecosystem
+edible edit editor edits efficiency efficient effort eight ejection elderly elect electoral electrical
+electrification electronics element elementary elements elevated elevator embargo embassy emergencies emission
+emotional employers enacted encased encoded encounter encumbered encumbrance encumbrances endorsed endorsement
+engage engagement engine engineer engineering engines enhanced enough enroll enrollments enrolment ensemble entering
+enterprise enterprises entertain entertainment entities entrances entries environmental epoch equestrian equity
+eradicated establishments estimation ethnic european euthanasia evacuate evacuees evaluated evaluation evening
+events eviction evidence examiner exams excavation exceed excel except exceptions exchange exclude exclusion
+executed execution executive exemptions exercise exercised exhibit existence exit exits expanded expansion
+expectancy expend expended experience expert explanation explore export exported exports express extant exterior
+extinguisher extortion extract extracted extraction extreme extremely extruded fabric facade face facebook fact
+factor factors facts faculty fail failed failure faith fallow familiar fares farms fast fatal father faulting
+featured february fecal federated feedback feeder feeding feel felt females fenced fencing ferryboat fertiliser
+fertility fiber fibre fiche fill filled filling film filter financed financing finder fines finished firearm firemen
+fireplaces fires firms fish fishery fitting fixture fixtures flags flame flange flare flared flash flasher flat
+flexible flooded flooding floodplain floodway flourish flowing flown flush flushed flushing foam focal focus folio
+follower foot football footnotes forcible fore forecast foreclosures foreman forested forestry forgery former
+formula foster founded fraction fracture frame frames freeway freeze freight french fresh friction friday friend
+friendly fringe frisk frozen fruit fueling furnace furniture gallery gallon gambling game gang gap gaps garden
+gardens gasoline gated gates gateway gauge gazetted generalize generalized generation generator generators generic
+genetic genus geocode geocoded geologic geology georeference georeferenced geothermal gestation gift girls glasses
+glazing goals golf good google govern governance governmental governor governorate grad gradient grading graduate
+graduates graduation graffiti grant grantee granting grantor granularity graph graphic grassing grassland grate
+grazing grease greased great greenhouse greenway grill grills grip grocery groom grounds grouped grout grow growth
+guarantee guaranteed guarantor guard guest guide guideline guidelines gunshot gust gusts gutter habitable hail hair
+hall hand handball handcuffed handicap handle handled handling hard hardship hardware harm harmful harvest hate
+hauler hazardous hazmat heads headway healing healthcare healthy heart heat heated heater heaters heavy hectares
+helmet heritage hide higher highlight highly highways hiking hinged hires hiring historical history hockey holds
+hole holes holiday holidays homeless homelessness homepage homes homestead homicides hood horizon horse horseback
+horsepower horseshoe horseshoes hospitality hospitalization hospitalizations hospitalized hospitals hosting hourly
+householder hull humidity humps hunting hurricane husband hydra hydraulic hydrogen hydrologic hydrology hygiene
+hyperlink icon ideal identity idling ignition illegal illicit illumination images immigration impact impacted
+impaired impairment impedance impervious implementation import importance imported imports imposed impound impounds
+improve improved improvements inbound incentive inch incidental incidents inclined inclusive incoming incomplete
+incorporated increase incremental incubator indeterminate indicators indigenous indirect industries infant
+infiltration inflation inflow influence inform informal infraction initials initiate initiated initiating
+initiatives injection inland inlets inmates innovation inpatient inquiries insects insert inspectors institution
+institutional instruction instructional instructor instrumented insulation insurer integrated integrity intent
+intentional interaction interactions interactive interconnection interested interim interior intermediate internet
+interpreter intersect intersected interview intoxicated introduction inundated invalid invasive invest investigated
+investigations investigator investment invoice involvement irrigated irrigation islands isolation itemized jersey
+jogging join joint joints judgment jump junior jurisdictional just justice justification justified juvenile kayak
+kayaking keep keeper kerosene keyword keywords kidnapping kidney kids kill killed kilos kindergarten kingdom kiosk
+kitchen kits know knowledge labeling labels lacrosse ladder ladders lakes lamp lamps landfill lands landscape
+languages lapse larceny large late lateral latino launch laundry layers layout lead leader leaders league leak
+leakage leaking leaks leaning learning lease leased leash leasing leave leaves leaving legalization legend
+legislated legislation leisure lender lengths lens letting levy liabilities liability licenses lid lidar lien
+lifeline lifespan lifetime lift lighted lighting lightning likelihood lime limitation lined liner lineup lining
+linkage liquefaction liquid literacy lithium litter little livability livable live load loading loans locale
+locality locally locate lock locked lockers lodging log logger logging login longevity look lookup loop loose lump
+lunch lying machine machines macro magnet mainline mains maintain maintainer majority males mall manage mandatory
+manslaughter manufacture manufactured manufacturing manuscript march margin marital mark markers marketing markets
+marking marriage married marsh mask masks mast mathematics matrix mature maturity meal meals measurements meat
+mechanical mechanism medication medium meetings meets membership membrane memo men mental merchandise merchant
+mercury merge message metadata metals methane methodology methods metre metres metrics metropolitan midday midpoint
+migrant mileage milestone military mill millage million millions mine mining minority minus mirrors misdemeanor miss
+mission mitigation mixing mobility modem moderate modern modes modifications modifier modular module moisture
+monitor monitored mooring moratorium mortality mortgage mosques motel mother motion motive motorcycle motorcycles
+motorist motorized motors mount mounting mouth movable move moved moves movies moving mowing much multiplier
+multiracial murder murdered music narcotic nation nationally naturalist nautical negative neighbor neither nets
+neutered neutral newly news newspaper nice nickname nicknames nitrogen nodes noise nominal nominees nonphysical
+nonprofit nonresident nonwhite northbound northwest notary notation notified notify november nozzle nuclear nuisance
+numerator nursery nursing nutrient nutrients nuts obesity objection objective obligation obligations observing
+obsolete obstacle obstructed obstruction obstructions occupant occupants occupational occupations odometer offender
+offenses offered offers offices offset offshore oil oilfield oldest ongoing onshore opacity openings opens operators
+opportunities opportunity optimal ordered ordinary organic organics organisation organizer orient originating
+originator outbound outbuilding outcomes outgoing outlets outline outpatient output outreach outstanding overcrowded
+overcrowding overdose overdrive overdue overflow overhaul overhead overlap overlays overpass override overtime
+overweight owners owning oxide ozone pace pack package packaging paddling pages paint painted painting paired pairs
+panel panels parallel parameter parameters parents parish parity parked parkway parliamentary parole participant
+participants participation particle partners partnership pass passage passes passive password patch patented
+patients patios patron pattern pave paved pavilion paving payee payer payload payroll pedestrians pediatric
+penalties penalty peninsula pension pent perceived percentile percentiles perforated periods permafrost permeability
+permission permissions personnel pesticide pesticides petrol petroleum phones phosphate phosphorus photos phylum
+physic physician pick pickle picnic picnicking piece pieces pier piers pilot pipes piping pitch placard placed
+placements plain planner planted planting plants plaque plastic plates pledged pledges plot plots plow poisoning
+polarity poles polish poll polling pollutant pollution populations pornography portable portfolio ports positional
+posting potable potholes powered practice preceding precise prediction predominant preempt preference prefix
+preliminary premises premium premiums prenatal preparation prepared preschool prescription preserve preserved
+president press prevailing prevention prices pricing pride print printed prison prize probability probable problems
+procedure proceed processor produce produced producer producing productivity profession proficiency profile
+profiling programming prohibited prohibition proof propane proper proponent proportion proposal propulsion
+prostitution protect protected protocol providers proximity proxy pruning psych psychiatric publish publishing pull
+pumped pumping pumps pupil pupils purchased purchaser purchases qualification qualified qualifier qualifying
+quarterly quarters questionable questions queue queued quick quote races racial rack racks radar radiant radiation
+radio railings railroads raise raised ramps ranger ranked ranking ranks rape raster rates rationale razed reader
+readiness rear rebate rebuilt recall receipts receivable receiver recently reception recharge recognition recommend
+recommendation reconstructed reconstruction recovered recovers recovery recreational rectification recurrence
+recurring recycle recycled red redeemed redevelopment redistributed reduction redundancy references referral refined
+reflective reform refrigerated refrigeration refund refusal refuse regime regions register registrant registrations
+registry regulated regulations regulatory reimbursed reimbursement rejected relate relation releases relevance
+reliability reliable relief religion religious relocate relocated relocation remedy remodel removals remove
+rendering renew renewable renewed renovation rentals rented renter renters reopened repair repairs repayment
+repealed replace replacement reporter rescind rescue research reservation reservations reserve reside resident
+residual resilience resist resistance resolve resolved respiratory respite respondent respondents responses rest
+restoration restore restored restrict restricted restriction restrictive restroom restrooms results retailer retain
+retaining retention retire retirement retiring retrofit returns reuse reveal revenues reverse reversion revert
+reviewer revised revision revoke rice richness rider riders ridership rides riding rights rigid rim ring riparian
+rise riser risks roads roadways roller rooftop rope rotate rounds rout routed routing rubber rugby rules ruling
+runaway runoff rural rutting saddle sailing salaries salmon salt salutation samples sanctioned sandy sanitary
+satisfaction satisfied saturated saturday saudi save saved saver saving savings scan scanned scattered scenario
+scenic schedules scheme science scofflaw scooter scores scoring scour scrap scrapped screen screening screenshot
+screenshots scuba seal sealed search seasonally seat seating secure secured segments seismic seized seizure select
+selection seller selling senator send seniors sensitive sensitivity sensory sentenced septic serial sessions setting
+settings settled setup severe sewage sewers sexes sexual shade shallow shares sharing shed sheep sheet sheeting
+sheets sheltered shelters sheriff shield shields shipment shipped shipper shipping shire shoe shoes shooting
+shopping shops shore shoulder show showcase showers shrub shuffleboard shut sibling sidewalks siding sieve signaled
+signalized signals signatory signature signed significance signing silica silt simple simplified sink sinks sitting
+situation sized skate skating sketch skew skiing skill skilled skills slant sleep slid slide sliding slip slips slot
+smart smoke smoked smoking smoothed smoothness snap snapshot snowfall snowmobile soccer socket soft softball
+solicitation soliciting solid solution someone sound sourced southbound spacing span spanish spans spawning spayed
+speak specialist specialties specialty specie specification specify spend spill spillway splash splice split spoiled
+spoken sponsored sport sporting spot spots spouse spray spread springs sprinkler squirrels stability stacked
+staffing staging stairs stall stalls stamp stamped stamps standby stars stated statement statements static statistic
+statute stay staying steam steel steering steps steward stewardship stolen stone stopping stops storm stormwater
+story strap strata strategic strategy stratum streetcar streetlights strength stress stretch strikes strip striped
+striping stroke strong strongly struck stud studio style styles subarea subbasin subdivided subgroup subjects
+submerged submit submitter subregion subscribers subscription subscriptions subsection subsidies subsidized subsidy
+substance substances substantial substantiated substation substrate substructure subsystem subtitle subtotal suburb
+suburban suburbs subwatershed subzone success sudden sufficiency sugar suggested suicide suit suites sulfate sulfur
+summer sump sunrise sunset super superintendent supermarket superstructure supervision supplier supplies supports
+suppress surgery surgical surname surrounding surveillance surveyed survivor susceptibility suspected suspects
+suspension suspicion sustainable sweep swim swing swings switches sworn symbology synergy synopsis tables tagged
+tags tailed takeover talk talking tandem tangent tanks taps targeted targets tariff task taste taxing taxonomy teach
+teacher teachers technique teen telemetry televised television temp template tenancy tenants tend tendency tennis
+tent tentative tenth tents tenure terminals terminated territorial tester theatre thematic themes thermal thick
+thickness thoroughfare thousand thousands threat threats throughput thumbnail thursday ticket tickets tidal timer
+timetable timing tiny tire tires tissue titles tobacco today toddler toilets toll tonnage tonnes tool tools topology
+topsoil totals touch tourism towed townhouse towns toxic toys trace tracer tracked traction trades trading
+traditional trailer trailhead trails trained trains transferred transfers transformers transient transition
+transitional transitioning transitions transparency transparent transports trap trauma traveled tread treasurer
+treat treated treaty trends trespasser tribal tribe trigger triple trolley trout tuberculosis tubs turf turkey turn
+turnover turns twin twitter unavailable underage underground underwater undeveloped unemployed unemployment
+unhealthy unidentified uniform unincorporated uninsured unite universal universities unlicensed unnamed unpaid
+unpaved unregistered unrelated unsafe unspecified unsure untitled updating upgrade upgraded upland upload upper
+uranium urbanized urgency usable useful username usual utilities utilization vacancies vacancy vacated vaccinated
+vaccination vaccinations validated validation validity valuation variance variant variants variations vault vector
+vend vending vent ventilation ventilators vents venture venue verification verify vested vesting veterans veto
+vicinity victims viewer viewing views villages vintage violent viral virtual vision visited visitor visitors visits
+vital voice void volleyball volt volts voluntary volunteers vote voted voters votes voting voucher vouchers
+vulnerability wage wages wait waiting waived walk walked walking walls warming warrant warranty wash washing
+washroom washrooms wastewater watch watching waterbody watercourse watercraft waterfowl waters waterway watt wattage
+watts webcast wedding wednesday weekdays weighing weighted welfare wells westbound western wetlands wheat wheel
+whirlpool wholesaler wide widening wider wife wiki wild wilderness wildlife window windows wing winter wireless
+wires wiring withdraw withdrawal withdrawn witness woman women wood woodland workflow workforce workload workplace
+worship worst wrap write writing yards yearly yellow youth zoned
+""".split())
+SHORT = {'aadt': 'annual average daily traffic',
+ 'abbr': 'abbreviation',
  'abbrev': 'abbreviation',
  'acct': 'account',
  'addr': 'address',
+ 'addres': 'address',
+ 'addrno': 'address number',
+ 'addrnum': 'address number',
+ 'addtl': 'additional',
+ 'adjprev': 'adjusted prevalence',
  'admin': 'administrative',
  'admn': 'administrative',
+ 'adress': 'address',
+ 'adt': 'average daily traffic',
  'agcy': 'agency',
  'alt': 'alternate',
  'altname': 'alternate name',
+ 'amana': 'municipality',
+ 'amanah': 'municipality',
  'amt': 'amount',
  'appl': 'application',
+ 'appno': 'application number',
  'approx': 'approximate',
  'apt': 'apartment',
+ 'arabname': 'Arabic name',
+ 'asbuilt': 'as-built',
+ 'asmt': 'assessment',
  'assmt': 'assessment',
  'avg': 'average',
+ 'baladia': 'municipality',
+ 'baladiya': 'municipality',
+ 'baladiyah': 'municipality',
  'bbl': 'borough, block and lot number',
  'bdrm': 'bedroom',
+ 'bfe': 'base flood elevation',
  'bldg': 'building',
+ 'bldgno': 'building number',
  'bldgs': 'buildings',
  'blk': 'block',
+ 'blknum': 'block number',
+ 'blockno': 'block number',
+ 'blvd': 'boulevard',
  'bnd': 'boundary',
  'bndry': 'boundary',
  'boro': 'borough',
  'boros': 'boroughs',
  'bsmt': 'basement',
+ 'btu': 'British thermal units',
  'calc': 'calculated',
+ 'caseno': 'case number',
  'cat': 'category',
+ 'cbsa': 'core based statistical area',
+ 'cfs': 'cubic feet per second',
  'clsd': 'closed',
  'cncl': 'council',
+ 'cnt': 'count',
  'cntr': 'country',
  'cntry': 'country',
  'cnty': 'county',
  'cond': 'condition',
+ 'cong': 'congressional',
  'const': 'construction',
  'constr': 'construction',
  'contam': 'contaminant',
  'coord': 'coordinate',
  'coords': 'coordinates',
+ 'crs': 'coordinate reference system',
+ 'crudeprev': 'crude prevalence',
  'ctrl': 'control',
  'ctry': 'country',
  'dbh': 'trunk diameter at breast height',
@@ -210,9 +456,11 @@ SHORT = {'abbr': 'abbreviation',
  'descr': 'description',
  'descrip': 'description',
  'descript': 'description',
+ 'desig': 'designation',
  'dest': 'destination',
  'dia': 'diameter',
  'diam': 'diameter',
+ 'dir': 'direction',
  'dischg': 'discharge',
  'div': 'division',
  'dms': 'degrees, minutes and seconds',
@@ -227,80 +475,141 @@ SHORT = {'abbr': 'abbreviation',
  'dwnstr': 'downstream',
  'eff': 'effective',
  'elev': 'elevation',
+ 'elv': 'elevation',
  'emerg': 'emergency',
+ 'epa': 'Environmental Protection Agency',
+ 'epsg': 'EPSG',
  'equip': 'equipment',
+ 'equiv': 'equivalent',
+ 'esn': 'emergency service number',
  'est': 'estimated',
+ 'evac': 'evacuation',
  'exist': 'existing',
  'fac': 'facility',
  'facil': 'facility',
+ 'feat': 'feature',
+ 'fema': 'Federal Emergency Management Agency',
  'fips': 'federal FIPS code',
  'fk': 'foreign key',
  'flg': 'flag',
  'flr': 'floor',
  'freq': 'frequency',
  'ft': 'feet',
+ 'func': 'functional',
+ 'fy': 'fiscal year',
  'gdp': 'gross domestic product',
  'geog': 'geographic',
+ 'geolocation': 'geographic location',
  'geom': 'geometry',
+ 'ghg': 'greenhouse gas',
+ 'gis': 'GIS',
  'globalid': 'global identifier',
  'gnis': 'Geographic Names Information System',
  'gov': 'government',
  'govt': 'government',
  'grp': 'group',
  'guid': 'global identifier',
+ 'hdop': 'horizontal dilution of precision',
  'hgt': 'height',
  'hh': 'household',
+ 'horiz': 'horizontal',
+ 'horz': 'horizontal',
  'hosp': 'hospital',
+ 'houseno': 'house number',
+ 'housenum': 'house number',
  'hr': 'hour',
  'hrs': 'hours',
  'hse': 'house',
+ 'huc': 'hydrologic unit code',
  'hwy': 'highway',
  'identifer': 'identifier',
  'img': 'image',
+ 'impr': 'improvement',
  'incdnt': 'incident',
  'incidnt': 'incident',
  'info': 'information',
  'insp': 'inspection',
  'inspdate': 'inspection date',
+ 'inspect': 'inspection',
  'instl': 'installation',
  'intl': 'international',
  'iso': 'ISO',
+ 'jur': 'jurisdiction',
  'juris': 'jurisdiction',
  'jurisdict': 'jurisdiction',
+ 'jurisdicti': 'jurisdiction',
+ 'kbtu': 'thousand British thermal units',
+ 'kw': 'kilowatts',
  'landcover': 'land cover',
  'landuse': 'land use',
+ 'landval': 'land value',
  'lang': 'language',
  'lat': 'latitude',
+ 'latlon': 'latitude and longitude',
+ 'latlong': 'latitude and longitude',
  'len': 'length',
  'leng': 'length',
+ 'lenght': 'length',
  'lgth': 'length',
  'lic': 'license',
+ 'lineno': 'line number',
  'lng': 'longitude',
  'loc': 'location',
  'lon': 'longitude',
+ 'lrs': 'linear referencing system',
+ 'lulc': 'land use and land cover',
  'lvl': 'level',
  'maint': 'maintenance',
  'maintby': 'maintained by',
  'manuf': 'manufacturer',
+ 'manufactur': 'manufacturer',
+ 'markaz': 'district',
  'matl': 'material',
  'max': 'maximum',
  'meas': 'measured',
  'mfr': 'manufacturer',
+ 'mgd': 'million gallons per day',
  'mgmt': 'management',
  'mgr': 'manager',
  'min': 'minimum',
  'misc': 'miscellaneous',
+ 'modify': 'modification',
+ 'mohafaza': 'governorate',
+ 'mohafazah': 'governorate',
+ 'msa': 'metropolitan statistical area',
+ 'msag': 'MSAG',
  'mth': 'month',
+ 'muhafaza': 'governorate',
+ 'muhafazah': 'governorate',
  'mun': 'municipality',
  'muni': 'municipality',
+ 'munic': 'municipality',
+ 'municipa': 'municipality',
+ 'mwh': 'megawatt-hours',
+ 'nahia': 'subdistrict',
+ 'nahiya': 'subdistrict',
  'naics': 'NAICS industry code',
  'nat': 'national',
  'natl': 'national',
  'nbhd': 'neighborhood',
  'nbr': 'number',
+ 'nbrhd': 'neighborhood',
+ 'neigh': 'neighborhood',
+ 'neighb': 'neighborhood',
+ 'neighborh': 'neighborhood',
  'nghbrhd': 'neighborhood',
+ 'nhd': 'National Hydrography Dataset',
+ 'nhood': 'neighborhood',
+ 'nibrs': 'national incident-based reporting system',
  'nm': 'name',
+ 'noaa': 'National Oceanic and Atmospheric Administration',
+ 'nps': 'National Park Service',
+ 'nrcs': 'Natural Resources Conservation Service',
+ 'nsaudi': 'non-Saudi',
+ 'nta': 'neighborhood tabulation area',
+ 'ntd': 'National Transit Database',
  'num': 'number',
+ 'numb': 'number',
  'nums': 'numbers',
  'occup': 'occupancy',
  'ofc': 'office',
@@ -310,125 +619,606 @@ SHORT = {'abbr': 'abbreviation',
  'osm': 'OpenStreetMap',
  'ownr': 'owner',
  'parc': 'parcel',
+ 'parcelno': 'parcel number',
  'pcnt': 'percent',
  'pct': 'percent',
+ 'pdop': 'positional dilution of precision',
  'perc': 'percent',
  'perim': 'perimeter',
+ 'permitno': 'permit number',
+ 'permitnum': 'permit number',
+ 'phosphorous': 'phosphorus',
  'pkg': 'parking',
+ 'pkwy': 'parkway',
+ 'plss': 'Public Land Survey System',
  'poc': 'contact',
+ 'poi': 'point of interest',
+ 'poly': 'polygon',
+ 'polyline': 'line',
  'pop': 'population',
+ 'popch': 'population change',
  'postcode': 'postal code',
+ 'pov': 'poverty',
+ 'ppm': 'parts per million',
  'precip': 'precipitation',
  'prev': 'previous',
  'prim': 'primary',
  'proj': 'project',
  'prop': 'property',
  'prov': 'province',
+ 'psap': 'public safety answering point',
+ 'qada': 'district',
  'qtr': 'quarter',
  'qty': 'quantity',
  'recd': 'received',
  'ref': 'reference',
  'regis': 'registration',
+ 'regn': 'region',
+ 'rehab': 'rehabilitation',
+ 'replac': 'replacement',
  'resid': 'residential',
+ 'rng': 'range',
  'rte': 'route',
  'sched': 'schedule',
  'sect': 'section',
+ 'seg': 'segment',
  'seq': 'sequence',
  'serv': 'service',
+ 'sfha': 'special flood hazard area',
+ 'shiakha': 'subdistrict',
+ 'shyakha': 'subdistrict',
  'sic': 'SIC industry code',
  'spc': 'species',
  'sqft': 'square feet',
+ 'sqkm': 'square kilometers',
+ 'sqm': 'square meters',
+ 'sqmi': 'square miles',
+ 'sqyd': 'square yards',
  'src': 'source',
+ 'statefips': 'state FIPS code',
  'std': 'standard',
+ 'stddev': 'standard deviation',
  'stdev': 'standard deviation',
+ 'stfips': 'state FIPS code',
  'stn': 'station',
  'struct': 'structure',
+ 'subcat': 'subcategory',
+ 'subcatg': 'subcategory',
+ 'subdist': 'subdistrict',
  'subdiv': 'subdivision',
+ 'subdivis': 'subdivision',
+ 'subtyp': 'subtype',
  'suff': 'suffix',
+ 'supermatl': 'superstructure material',
+ 'supv': 'supervisor',
  'surf': 'surface',
  'svc': 'service',
+ 'symb': 'symbol',
  'sys': 'system',
+ 'tel': 'telephone',
+ 'temperat': 'temperature',
+ 'thumb': 'thumbnail',
  'tot': 'total',
+ 'totpop': 'total population',
  'transp': 'transportation',
+ 'trib': 'tributary',
  'trmt': 'treatment',
+ 'twnshp': 'township',
+ 'twp': 'township',
+ 'twsp': 'township',
+ 'txt': 'text',
  'typ': 'type',
+ 'uace': 'urban area census code',
+ 'ucr': 'uniform crime report',
  'uid': 'unique identifier',
+ 'unemp': 'unemployment',
+ 'unincorp': 'unincorporated',
  'univ': 'university',
  'upd': 'updated',
  'updt': 'updated',
  'uri': 'web identifier',
  'url': 'web link',
+ 'usace': 'US Army Corps of Engineers',
+ 'usda': 'US Department of Agriculture',
+ 'usdot': 'US Department of Transportation',
+ 'usfs': 'US Forest Service',
+ 'usfws': 'US Fish and Wildlife Service',
  'usgs': 'US Geological Survey',
+ 'utc': 'UTC',
  'util': 'utility',
+ 'utm': 'UTM',
  'uuid': 'universal identifier',
+ 'uza': 'urbanized area',
  'val': 'value',
+ 'vdop': 'vertical dilution of precision',
+ 'veg': 'vegetation',
  'veh': 'vehicle',
+ 'vert': 'vertical',
  'vin': 'vehicle identification number',
  'viol': 'violation',
+ 'vmt': 'vehicle miles traveled',
  'wgt': 'weight',
  'wikidata': 'Wikidata',
+ 'wilaya': 'province',
+ 'wilayah': 'province',
  'wkt': 'well-known text',
+ 'wshed': 'watershed',
  'wtr': 'water',
+ 'xcoor': 'X coordinate',
+ 'xcoord': 'X coordinate',
+ 'ycoor': 'Y coordinate',
+ 'ycoord': 'Y coordinate',
  'yn': 'yes or no',
  'yr': 'year',
  'yrs': 'years',
+ 'zcoord': 'Z coordinate',
  'zcta': 'ZIP code tabulation area',
  'zip': 'ZIP code',
- 'zipcode': 'ZIP code'}
-WHOLE = {'apn': "Assessor's parcel number",
+ 'zipcode': 'ZIP code',
+ 'zoningdist': 'zoning district'}
+WHOLE = {'adddate': 'Date when the record was added',
+ 'affgeoid': 'American FactFinder geographic identifier',
+ 'aiannh_names': 'Names of American Indian, Alaska Native and Native Hawaiian areas',
+ 'aland': 'Land area',
+ 'mapcode': 'Mapcode of the location, a short form of its coordinates',
+ 'openlocationcode': 'Open Location Code (plus code), a short form of the coordinates',
+ 'altitudemo': 'Altitude mode of the KML feature',
+ 'altitudemode': 'Altitude mode of the KML feature',
+ 'ancillaryrole': 'Role in the network, such as source or sink',
+ 'apn': "Assessor's parcel number",
+ 'app_no': 'Application number',
+ 'appno': 'Application number',
+ 'ar_revert': 'Flood zone that applies if the levee fails',
+ 'ar_subtrv': 'Flood zone subtype that applies if the levee fails',
+ 'arabic_nam': 'Name in Arabic',
+ 'arabname': 'Name in Arabic',
+ 'area_km': 'Area in square kilometers',
+ 'arname': 'Name in Arabic',
+ 'as_of_date': 'Date up to which the data is current',
+ 'awater': 'Water area',
+ 'bfe_revert': 'Base flood elevation that applies if the levee fails',
+ 'bldg_val': 'Value of the building',
+ 'bldgval': 'Value of the building',
+ 'buff_dist': 'Buffer distance',
+ 'bufferdist': 'Buffer distance',
+ 'cartodb_id': 'Row number in CARTO',
+ 'cbsafp': 'Core based statistical area code',
+ 'ce90': 'Horizontal accuracy at 90% confidence (CE90)',
+ 'cen_block': 'Census block',
+ 'cen_tract': 'Census tract',
+ 'centerx': 'X coordinate of the center',
+ 'centery': 'Y coordinate of the center',
+ 'centlat': 'Latitude of the centroid',
+ 'centlon': 'Longitude of the centroid',
+ 'centroid_x': 'X coordinate of the centroid',
+ 'centroid_y': 'Y coordinate of the centroid',
+ 'clamped': 'Whether the height is clamped to the ground',
+ 'cluster_count': 'Number of features in the cluster',
+ 'co_fips': 'County code (FIPS)',
+ 'comid': 'NHDPlus common identifier',
+ 'compkey': 'Component key',
+ 'coor_x': 'X coordinate',
+ 'coor_y': 'Y coordinate',
+ 'county_fip': 'County code (FIPS)',
+ 'countyfp': 'County FIPS code',
+ 'countyns': 'County identifier in the Geographic Names Information System',
  'created_by': 'User who created the record',
+ 'created_da': 'Date the record was created',
+ 'created_us': 'User who created the record',
  'created_user': 'User who created the record',
+ 'createdate': 'Date the record was created',
+ 'createdby': 'User who created the record',
+ 'createddate': 'Date the record was created',
+ 'creation_d': 'Date of creation',
+ 'creationda': 'Date the record was created',
+ 'creationdate': 'Date the record was created',
+ 'creator': 'User who created the record',
+ 'creator_1': 'User who created the record',
+ 'creator_us': 'User who created the record',
+ 'csafp': 'Combined statistical area code',
+ 'data_as_of': 'Date up to which the data is current',
+ 'data_as_of_date': 'Date up to which the data is current',
+ 'dataasof': 'Date up to which the data is current',
+ 'date_creat': 'Date of creation',
+ 'date_modif': 'Date of the last change',
+ 'dateinspec': 'Date of the inspection',
+ 'datemod': 'Date of the last change',
+ 'datemodifi': 'Date of the last change',
  'dayofweek': 'Day of the week',
+ 'dba_name': 'Trade name of the business',
+ 'dd_lat': 'Latitude in decimal degrees',
+ 'dd_long': 'Longitude in decimal degrees',
+ 'ddlat': 'Latitude in decimal degrees',
+ 'ddlon': 'Longitude in decimal degrees',
+ 'dec_lat': 'Latitude in decimal degrees',
+ 'dec_lon': 'Longitude in decimal degrees',
+ 'dec_long': 'Longitude in decimal degrees',
+ 'dem_type': 'Type of the digital elevation model',
+ 'dep_revert': 'Flood depth that applies if the levee fails',
+ 'descript': 'Description',
+ 'descriptio': 'Description',
+ 'dev_eui': 'Unique identifier of the device (EUI)',
+ 'dfirm_id': 'Digital flood insurance rate map identifier',
+ 'dir_pre': 'Direction before the street name',
+ 'dir_suf': 'Direction after the street name',
  'dow': 'Day of the week',
+ 'downelev': 'Downstream elevation',
+ 'downstreaminvert': 'Downstream invert elevation',
+ 'dual_zone': 'Whether the area has two flood zones',
  'easting': 'X coordinate, measured eastward',
+ 'edit_date': 'Date the record was last edited',
+ 'editdate': 'Date the record was last edited',
+ 'editdate_1': 'Date the record was last edited',
  'editor': 'User who edited the record',
+ 'editor_1': 'User who edited the record',
+ 'eff_yr_blt': 'Effective year built',
+ 'end_x': 'X coordinate of the end',
+ 'end_y': 'Y coordinate of the end',
+ 'english_na': 'Name in English',
+ 'enname': 'Name in English',
+ 'enrich_fid': 'Row number that links the feature to its added demographic data',
+ 'esal_total': 'Total equivalent single axle loads',
+ 'esri_oid': 'Row number assigned by ArcGIS',
+ 'esrignss_altitude': 'Altitude measured by the GNSS receiver',
+ 'esrignss_avg_h_rms': 'Average horizontal accuracy of the GNSS position',
+ 'esrignss_avg_positions': 'Number of averaged GNSS positions',
+ 'esrignss_avg_v_rms': 'Average vertical accuracy of the GNSS position',
+ 'esrignss_correctionage': 'Age of the GNSS correction',
+ 'esrignss_direction': 'Direction of travel measured by the GNSS receiver',
+ 'esrignss_fixdatetime': 'Time of the GNSS fix',
+ 'esrignss_fixtype': 'Type of the GNSS fix',
+ 'esrignss_h_rms': 'Horizontal accuracy of the GNSS position',
+ 'esrignss_h_stddev': 'Standard deviation of the horizontal position',
+ 'esrignss_hdop': 'Horizontal dilution of precision',
+ 'esrignss_latitude': 'Latitude measured by the GNSS receiver',
+ 'esrignss_longitude': 'Longitude measured by the GNSS receiver',
+ 'esrignss_numsats': 'Number of satellites used for the fix',
+ 'esrignss_pdop': 'Positional dilution of precision',
+ 'esrignss_positionsourcetype': 'Type of the position source',
+ 'esrignss_receiver': 'Name of the GNSS receiver',
+ 'esrignss_speed': 'Speed measured by the GNSS receiver',
+ 'esrignss_stationid': 'Identifier of the GNSS correction station',
+ 'esrignss_v_rms': 'Vertical accuracy of the GNSS position',
+ 'esrignss_v_stddev': 'Standard deviation of the vertical position',
+ 'esrignss_vdop': 'Vertical dilution of precision',
+ 'esrisnsr_azimuth': 'Compass direction measured by the device',
+ 'extruded': 'Whether the shape is extruded to the ground',
+ 'f_created_at': 'Date when the feature was created',
+ 'f_elev': 'Level at the start of the line, where lines cross without meeting',
+ 'f_updated_at': 'Date when the feature was updated',
+ 'f_version': 'Version of the feature',
+ 'f_zlev': 'Level at the start of the line, where lines cross without meeting',
  'fid': 'Row number assigned by ArcGIS',
+ 'fid_': 'Row number assigned by ArcGIS',
+ 'fid_1': 'Row number assigned by ArcGIS',
+ 'fips_stco': 'State and county FIPS code',
+ 'fld_ar_id': 'Flood hazard area identifier',
+ 'fld_zone': 'Flood zone',
+ 'fnode_': 'Internal number of the start node',
+ 'frommh': 'Manhole at the upstream end',
+ 'frstdivid': 'Section identifier',
+ 'frstdivlab': 'Section label',
+ 'frstdivno': 'Number of the first division',
+ 'frstdivtyp': 'Type of the first division',
+ 'full_id': 'OpenStreetMap identifier with its type',
+ 'fullstnm': 'Full street name',
+ 'func_class': 'Functional class',
+ 'funcclass': 'Functional class',
+ 'funclass': 'Functional class of the road',
+ 'gc_exception': 'Quality check exception',
+ 'geo_id': 'Geographic identifier',
+ 'geo_point_2d': 'Point location as latitude and longitude',
+ 'geo_shape': 'Shape of the feature',
+ 'geocoded_column': 'Point location made from the coordinates or the address',
  'geoid': 'Census geographic identifier',
+ 'geoid10': 'Census geographic identifier, 2010',
+ 'geoid20': 'Census geographic identifier, 2020',
+ 'gfid': 'Global feature identifier',
+ 'gis_acre': 'Area in acres calculated in the GIS',
+ 'gis_acres': 'Area in acres calculated in the GIS',
+ 'gisacre': 'Area in acres calculated in the GIS',
+ 'gisacres': 'Area in acres calculated in the GIS',
+ 'gisfid': 'Identifier of the feature in the GIS data',
+ 'global_id': 'Global identifier',
  'globalid': 'Global identifier assigned by ArcGIS',
+ 'globalid_1': 'Global identifier assigned by ArcGIS',
+ 'gpin': 'Geographic parcel identification number',
+ 'gpin_short': 'Short form of the geographic parcel identification number',
+ 'gridcode': 'Cell value of the source raster',
+ 'hex_color': 'Color as a hexadecimal code',
+ 'hex_colour': 'Color as a hexadecimal code',
+ 'hexcolor': 'Color as a hexadecimal code',
+ 'hexcolour': 'Color as a hexadecimal code',
+ 'highps': 'Highest pixel size of the image',
+ 'hotlink': 'Web link',
+ 'hpms_sample_id': 'Identifier of the highway sample section (HPMS)',
+ 'hu100': 'Number of housing units in the census',
+ 'hu_12_name': 'Name of the 12-digit hydrologic unit',
  'huc10': 'Ten-digit hydrologic unit code',
  'huc12': 'Twelve-digit hydrologic unit code',
+ 'huc14': 'Fourteen-digit hydrologic unit code',
+ 'huc4': 'Four-digit hydrologic unit code',
+ 'huc6': 'Six-digit hydrologic unit code',
  'huc8': 'Eight-digit hydrologic unit code',
+ 'hyperlink': 'Web link',
+ 'imageurl': 'Web link to an image',
+ 'inline_fid': 'Row number of the input line',
+ 'inpoly_fid': 'Row number of the input polygon',
+ 'inspec_dat': 'Date of the inspection',
+ 'intptlat': 'Latitude of the internal point',
+ 'intptlon': 'Longitude of the internal point',
+ 'irwinid': 'Identifier in the wildland fire reporting system IRWIN',
  'iso2': 'Two-letter ISO country code',
  'iso3': 'Three-letter ISO country code',
  'iso_a2': 'Two-letter ISO country code',
  'iso_a2_eh': 'Two-letter ISO country code, extended by Natural Earth',
  'iso_a3': 'Three-letter ISO country code',
  'iso_n3': 'Three-digit ISO numeric country code',
+ 'iucn_cat': 'IUCN protected area category',
+ 'join_cou_1': 'Number of features joined in a spatial join',
+ 'join_count': 'Number of features joined in a spatial join',
+ 'join_fid': 'Row number of the joined feature in a spatial join',
+ 'kml_folder': 'Folder of the feature in the KML file',
+ 'kml_style': 'Style of the feature in the KML file',
+ 'land_acre': 'Land area in acres',
+ 'last_edi_1': 'Date the record was last edited',
+ 'last_edite': 'User who last edited the record',
+ 'last_edited_date': 'Date the record was last edited',
  'last_edited_user': 'User who last edited the record',
+ 'last_updat': 'Date of the last update',
+ 'lasteditdate': 'Date the record was last edited',
+ 'lasteditedby': 'User who last edited the record',
  'lasteditor': 'User who last edited the record',
+ 'lastupdateby': 'User who last updated the record',
  'lat': 'Latitude of the location',
+ 'lat_dec': 'Latitude in decimal degrees',
+ 'latdd': 'Latitude in decimal degrees',
  'latitude': 'Latitude of the location',
+ 'le90': 'Vertical accuracy at 90% confidence (LE90)',
+ 'left_fid': 'Row number of the feature on the left side',
+ 'legal_acre': 'Legal area in acres',
+ 'lifecycles': 'Life cycle status',
+ 'lifecyclestatus': 'Life cycle status',
+ 'linedyear': 'Year the pipe was lined',
+ 'linertype': 'Type of the liner',
  'lng': 'Longitude of the location',
+ 'location_1': 'Location',
  'lon': 'Longitude of the location',
+ 'long_dec': 'Longitude in decimal degrees',
+ 'longdd': 'Longitude in decimal degrees',
  'longitude': 'Longitude of the location',
+ 'lowps': 'Lowest pixel size of the image',
+ 'lpoly_': 'Internal number of the polygon on the left',
+ 'lsadc': 'Legal or statistical area description code',
+ 'maintainedby': 'Organization that maintains the asset',
+ 'maintby': 'Organization that maintains the asset',
+ 'map_unit_symbol': 'Map unit symbol',
+ 'maxps': 'Largest pixel size at which the image is shown',
+ 'maxspeed': 'Maximum speed',
+ 'med_inc': 'Median income',
+ 'median_inc': 'Median income',
+ 'merge_src': 'Source of the merged record',
+ 'metdivfp': 'Metropolitan division code',
+ 'mhtype': 'Type of the manhole',
+ 'minps': 'Smallest pixel size at which the image is shown',
  'modified_by': 'User who last changed the record',
+ 'modifiedby': 'User who last changed the record',
+ 'mtfcc': 'MAF/TIGER feature class code',
+ 'mukey': 'Soil map unit key',
+ 'mukind': 'Kind of soil map unit',
+ 'muname': 'Soil map unit name',
+ 'musym': 'Soil map unit symbol',
+ 'mutcdcode': 'Sign code in the traffic control manual MUTCD',
+ 'name_ar': 'Name in Arabic',
+ 'name_arab': 'Name in Arabic',
+ 'name_arb': 'Name in Arabic',
+ 'name_eng': 'Name in English',
+ 'namear': 'Name in Arabic',
+ 'nameen': 'Name in English',
+ 'namelsad': 'Name with the legal or statistical area description',
+ 'navd88': 'Elevation above the NAVD 88 vertical datum',
+ 'navn': 'Name',
+ 'nbi_rating': 'Rating in the National Bridge Inventory',
+ 'near_angle': 'Angle to the nearest feature',
+ 'near_dist': 'Distance to the nearest feature',
+ 'near_fid': 'Row number of the nearest feature',
+ 'nid_id': 'Identifier in the National Inventory of Dams',
+ 'nidid': 'Identifier in the National Inventory of Dams',
+ 'nom': 'Name',
  'northing': 'Y coordinate, measured northward',
  'objectid': 'Row number assigned by ArcGIS',
+ 'objectid_1': 'Row number assigned by ArcGIS',
+ 'objectid_2': 'Row number assigned by ArcGIS',
  'oid': 'Row number assigned by ArcGIS',
+ 'oid_': 'Row number assigned by ArcGIS',
+ 'one_way': 'Whether traffic runs in one direction only',
+ 'oneway': 'Whether traffic runs in one direction only',
+ 'orig_fid': 'Row number of the original feature',
+ 'orig_oid': 'Row number in the original table',
+ 'osm_id': 'OpenStreetMap identifier',
+ 'osm_type': 'OpenStreetMap element type',
+ 'ownedby': 'Owner of the asset',
+ 'ownerzip': 'Zip code of the owner',
+ 'per_capita_inc': 'Income per capita',
+ 'percap_inc': 'Income per capita',
  'ph': 'Acidity (pH)',
+ 'pic_url': 'Web link to a picture',
+ 'placens': 'Place identifier in the Geographic Names Information System',
+ 'plssid': 'Public Land Survey System identifier',
+ 'po_box': 'Post office box',
  'point_x': 'X coordinate of the location',
  'point_y': 'Y coordinate of the location',
+ 'point_z': 'Z coordinate of the point',
+ 'pop100': 'Population in the census',
+ 'pop_sqmi': 'Population per square mile',
+ 'popupinfo': 'Text of the pop-up window',
+ 'prinmer': 'Principal meridian',
+ 'pub_date': 'Date of publication',
+ 'pubdate': 'Date of publication',
+ 'rangedir': 'Range direction',
+ 'rangeno': 'Range number',
+ 'raster.alpha': 'Transparency value of the pixel',
+ 'raster.blue': 'Blue value of the pixel',
+ 'raster.classname': 'Class name of the pixel',
+ 'raster.count': 'Number of pixels',
+ 'raster.green': 'Green value of the pixel',
+ 'raster.itempixelvalue': 'Pixel value of the image item',
+ 'raster.red': 'Red value of the pixel',
+ 'raster.servicepixelvalue': 'Pixel value of the image service',
+ 'raster.servicepixelvalue.raw': 'Raw pixel value of the image service',
+ 'remarks_ar': 'Remarks in Arabic',
+ 'remarksar': 'Remarks in Arabic',
+ 'rgb': 'Color as red, green and blue values',
+ 'right_fid': 'Row number of the feature on the right side',
+ 'rimelev': 'Rim elevation',
+ 'rimelevation': 'Rim elevation',
+ 'rpoly_': 'Internal number of the polygon on the right',
+ 'sdeid': 'Identifier in the enterprise geodatabase',
+ 'serial': 'Serial number',
+ 'sfha_tf': 'Whether the zone is a special flood hazard area',
+ 'shape.starea()': 'Area of the shape',
+ 'shape.stlength()': 'Length or perimeter of the shape',
+ 'shape__are': 'Area of the shape',
  'shape__area': 'Area of the shape, calculated by ArcGIS',
+ 'shape__len': 'Length or perimeter of the shape',
  'shape__length': 'Length or perimeter of the shape, calculated by ArcGIS',
+ 'shape_ar_1': 'Area of the shape',
  'shape_area': 'Area of the shape, calculated by ArcGIS',
+ 'shape_le_1': 'Length or perimeter of the shape',
+ 'shape_le_2': 'Length or perimeter of the shape',
+ 'shape_le_3': 'Length or perimeter of the shape',
  'shape_leng': 'Length or perimeter of the shape',
  'shape_length': 'Length or perimeter of the shape, calculated by ArcGIS',
+ 'shape_star': 'Area of the shape',
+ 'shape_starea__': 'Area of the shape',
+ 'shape_stle': 'Length or perimeter of the shape',
+ 'shape_stlength_1': 'Length or perimeter of the shape',
+ 'shape_stlength__': 'Length or perimeter of the shape',
+ 'shapearea': 'Area of the shape',
+ 'shapelen': 'Length or perimeter of the shape',
+ 'shapestare': 'Area of the shape',
+ 'shapestlen': 'Length or perimeter of the shape',
+ 'situs': 'Physical address of the property',
+ 'situs_addr': 'Physical address of the property',
+ 'situs_city': 'City of the property address',
+ 'situs_num': 'House number of the property address',
+ 'situs_state': 'State of the property address',
+ 'situs_street': 'Street of the property address',
+ 'situs_zip': 'ZIP code of the property address',
+ 'situscity': 'City of the property address',
+ 'situszip': 'ZIP code of the property address',
+ 'snippet': 'Short summary of the item',
+ 'source_cit': 'Source citation',
+ 'source_fid': 'Row number of the feature in the source layer',
+ 'sourcefid': 'Row number of the feature in the source layer',
+ 'speedlimit': 'Speed limit',
+ 'sq_ft': 'Area in square feet',
+ 'sq_kilomet': 'Area in square kilometers',
+ 'sq_km': 'Area in square kilometers',
+ 'sq_mi': 'Area in square miles',
+ 'sq_mile': 'Area in square miles',
+ 'sq_miles': 'Area in square miles',
+ 'sqkm': 'Area in square kilometers',
+ 'sqmi': 'Area in square miles',
+ 'sqmiles': 'Area in square miles',
+ 'square_mil': 'Area in square miles',
+ 'squaremile': 'Area in square miles',
+ 'st_area(shape)': 'Area of the shape',
  'st_area_shape': 'Area of the shape',
+ 'st_length(shape)': 'Length or perimeter of the shape',
  'st_length_shape': 'Length or perimeter of the shape',
+ 'st_name': 'Name of the street',
+ 'st_perimeter(shape)': 'Perimeter of the shape',
+ 'start_x': 'X coordinate of the start',
+ 'start_y': 'Y coordinate of the start',
+ 'statefp': 'State FIPS code',
+ 'statens': 'State identifier in the Geographic Names Information System',
+ 'static_bfe': 'Static base flood elevation',
+ 'static_wat': 'Static water level',
+ 'stcntyfips': 'State and county FIPS code',
+ 'stcofips': 'State and county FIPS code',
+ 'street_pre': 'Direction or type before the street name',
+ 'street_suf': 'Direction or type after the street name',
+ 'streetname': 'Name of the street',
+ 'strmorder': 'Stream order',
+ 'strmordr': 'Stream order',
+ 'strname': 'Name of the street',
+ 'subtypecd': 'Code of the subtype',
+ 'symbolid': 'Symbol identifier',
+ 't_elev': 'Level at the end of the line, where lines cross without meeting',
+ 't_zlev': 'Level at the end of the line, where lines cross without meeting',
+ 'target_f_1': 'Row number of the target feature in a spatial join',
+ 'target_fid': 'Row number of the target feature in a spatial join',
+ 'taxa': 'Taxa: groups of related species',
+ 'taxon': 'Taxon: a group of related species',
+ 'tds_mg_l': 'Total dissolved solids in mg/L',
+ 'tessellate': 'Whether the line follows the terrain',
+ 'the_geom': 'Shape of the feature',
+ 'thumb_url': 'Web link to a small picture',
  'time_zone': 'Time zone',
  'timezone': 'Time zone',
+ 'tnode_': 'Internal number of the end node',
+ 'tomh': 'Manhole at the downstream end',
+ 'total_acre': 'Total area in acres',
+ 'total_acres': 'Total area in acres',
+ 'total_valu': 'Total value',
+ 'totalval': 'Total value',
+ 'totpop_cy': 'Total population, current year (Esri)',
+ 'tractce': 'Census tract code',
+ 'trafficvol': 'Traffic volume',
+ 'twnshpdir': 'Township direction',
+ 'twnshplab': 'Township label',
+ 'twnshpno': 'Township number',
+ 'ucr_code': 'Uniform crime report code',
+ 'ucr_incident_code': 'Uniform crime report code of the incident',
+ 'updated_by': 'User who last updated the record',
+ 'updatedby': 'User who last updated the record',
+ 'upelev': 'Upstream elevation',
+ 'upstreaminvert': 'Upstream invert elevation',
  'url': 'Web link',
+ 'usngcoord': 'US National Grid coordinate',
+ 'v_datum': 'Vertical datum',
+ 'voltage_kv': 'Voltage (kV)',
+ 'wallmat': 'Wall material',
+ 'water_acre': 'Water area in acres',
+ 'wb_name': 'Waterbody name',
+ 'wbid': 'Waterbody identifier',
+ 'wdid': 'Water district structure identifier',
  'website': 'Web link',
  'wikidata': 'Wikidata identifier',
  'wikidata_id': 'Wikidata identifier',
  'wikidataid': 'Wikidata identifier',
+ 'x_centroid': 'X coordinate of the centroid',
  'x_coord': 'X coordinate of the location',
+ 'x_coordina': 'X coordinate',
  'x_coordinate': 'X coordinate of the location',
  'xcoord': 'X coordinate of the location',
+ 'xcoordinat': 'X coordinate',
+ 'xcoordinate': 'X coordinate',
+ 'xmax': 'Highest X coordinate of the extent',
+ 'xmin': 'Lowest X coordinate of the extent',
+ 'y_centroid': 'Y coordinate of the centroid',
  'y_coord': 'Y coordinate of the location',
+ 'y_coordina': 'Y coordinate',
  'y_coordinate': 'Y coordinate of the location',
  'ycoord': 'Y coordinate of the location',
- 'zip4': 'Four-digit extension of the ZIP code'}
+ 'ycoordinat': 'Y coordinate',
+ 'ycoordinate': 'Y coordinate',
+ 'year_built': 'Year built',
+ 'yearblt': 'Year built',
+ 'yearbuilt': 'Year built',
+ 'yearrecon': 'Year of reconstruction',
+ 'ymax': 'Highest Y coordinate of the extent',
+ 'ymin': 'Lowest Y coordinate of the extent',
+ 'yr_blt': 'Year built',
+ 'yr_built': 'Year built',
+ 'zip4': 'Four-digit extension of the ZIP code',
+ 'zip_codes': 'ZIP codes',
+ 'zipcodes': 'ZIP codes',
+ 'zipl': 'Zip code on the left side',
+ 'zipr': 'Zip code on the right side',
+ 'zone_subty': 'Flood zone subtype',
+ 'zorder': 'Drawing order'}
 FOREIGN = {'Dutch': {'before': set(),
            'reverse': False,
            'skip': {'het', 'van', 'en', 'de', 'een'},
@@ -967,7 +1757,427 @@ FOREIGN = {'Dutch': {'before': set(),
                        'vivienda': 'dwelling',
                        'viviendas': 'dwellings',
                        'zona': 'zone'}}}
-STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, such as a specimen or observation',
+STANDARDS = {'ArcGIS CAD layers': {'fields': {'angle': 'Rotation angle of the entity in the CAD drawing',
+                                  'blkcolor': 'Color that the CAD block gives to the entity',
+                                  'blklinetyp': 'Line type that the CAD block gives to the entity',
+                                  'blklinetype': 'Line type that the CAD block gives to the entity',
+                                  'blklinewt': 'Line weight that the CAD block gives to the entity',
+                                  'color': 'Color of the entity in the CAD drawing',
+                                  'docname': 'Name of the CAD drawing',
+                                  'docpath': 'Folder of the CAD drawing',
+                                  'doctype': 'File type of the CAD drawing',
+                                  'docver': 'File version of the CAD drawing',
+                                  'elevation': 'Elevation of the entity in the CAD drawing',
+                                  'entcolor': 'Color set on the CAD entity itself',
+                                  'entity': 'Type of the CAD entity',
+                                  'entlinetyp': 'Line type set on the CAD entity itself',
+                                  'entlinetype': 'Line type set on the CAD entity itself',
+                                  'entlinewt': 'Line weight set on the CAD entity itself',
+                                  'extx': 'X direction of the extrusion of the CAD entity',
+                                  'exty': 'Y direction of the extrusion of the CAD entity',
+                                  'extz': 'Z direction of the extrusion of the CAD entity',
+                                  'fontid': 'Font of the CAD text',
+                                  'handle': 'Identifier of the entity in the CAD drawing',
+                                  'height': 'Text height in the CAD drawing',
+                                  'layer': 'CAD layer of the entity',
+                                  'level': 'CAD level of the entity',
+                                  'linetype': 'Line type of the entity in the CAD drawing',
+                                  'linewt': 'Line weight of the entity in the CAD drawing',
+                                  'lnspace': 'Line spacing of the CAD text',
+                                  'ltscale': 'Scale of the line type in the CAD drawing',
+                                  'lyrcolor': 'Color of the CAD layer',
+                                  'lyrfrzn': 'Whether the CAD layer is frozen',
+                                  'lyrhandle': 'Identifier of the layer in the CAD drawing',
+                                  'lyrlinetype': 'Line type of the CAD layer',
+                                  'lyrlinewt': 'Line weight of the CAD layer',
+                                  'lyrlntype': 'Line type of the CAD layer',
+                                  'lyrlock': 'Whether the CAD layer is locked',
+                                  'lyrname': 'Name of the CAD layer',
+                                  'lyron': 'Whether the CAD layer is turned on',
+                                  'lyrvpfrzn': 'Whether the CAD layer is frozen in new viewports',
+                                  'refname': 'Name of the CAD block or reference',
+                                  'scalex': 'Scale of the CAD block along X',
+                                  'scaley': 'Scale of the CAD block along Y',
+                                  'scalez': 'Scale of the CAD block along Z',
+                                  'spacefct': 'Line spacing factor of the CAD text',
+                                  'style': 'Text style in the CAD drawing',
+                                  'text': 'Text of the CAD annotation',
+                                  'textstring': 'Text of the CAD annotation',
+                                  'thickness': 'Thickness of the entity in the CAD drawing',
+                                  'txtangle': 'Rotation angle of the CAD text',
+                                  'txtboxht': 'Height of the box around the CAD text',
+                                  'txtboxwd': 'Width of the box around the CAD text',
+                                  'txtgentype': 'Direction in which the CAD text is drawn',
+                                  'txtjust': 'Alignment of the CAD text',
+                                  'txtmemo': 'Text of the CAD annotation',
+                                  'txtobliq': 'Slant angle of the CAD text',
+                                  'txtrefwd': 'Reference width of the CAD text',
+                                  'txtwidth': 'Width factor of the CAD text'},
+                       'needs': 4,
+                       'signature': {'blkcolor',
+                                     'blklinetyp',
+                                     'blklinetype',
+                                     'blklinewt',
+                                     'docname',
+                                     'docpath',
+                                     'doctype',
+                                     'docver',
+                                     'entcolor',
+                                     'entity',
+                                     'entlinetyp',
+                                     'entlinetype',
+                                     'entlinewt',
+                                     'fontid',
+                                     'handle',
+                                     'linewt',
+                                     'lnspace',
+                                     'ltscale',
+                                     'lyrcolor',
+                                     'lyrfrzn',
+                                     'lyrhandle',
+                                     'lyrlinetyp',
+                                     'lyrlinetype',
+                                     'lyrlinewt',
+                                     'lyrlntype',
+                                     'lyrlock',
+                                     'lyron',
+                                     'lyrvpfrzn',
+                                     'refname',
+                                     'spacefct',
+                                     'txtboxht',
+                                     'txtboxwd',
+                                     'txtgentype',
+                                     'txtrefwd'}},
+ 'GPS survey exports': {'fields': {'avg_horz_p': 'Average horizontal precision of the GPS positions',
+                                   'avg_vert_p': 'Average vertical precision of the GPS positions',
+                                   'corr_type': 'Type of correction applied to the GPS positions',
+                                   'data_dicti': 'GPS data dictionary',
+                                   'datafile': 'GPS data file',
+                                   'feat_name': 'Name of the feature type in the GPS data dictionary',
+                                   'filt_pos': 'Number of GPS positions after filtering',
+                                   'gnss_3dlen': 'Length along the slope measured with GNSS',
+                                   'gnss_area': 'Area measured with GNSS',
+                                   'gnss_heigh': 'Height measured with GNSS',
+                                   'gnss_lengt': 'Length measured with GNSS',
+                                   'gps_3dleng': 'Length along the slope measured with GPS',
+                                   'gps_area': 'Area measured with GPS',
+                                   'gps_date': 'Date of the GPS measurement',
+                                   'gps_height': 'Height measured with GPS',
+                                   'gps_length': 'Length measured with GPS',
+                                   'gps_second': 'Second of the GPS week',
+                                   'gps_time': 'Time of the GPS measurement',
+                                   'gps_week': 'GPS week of the measurement',
+                                   'horz_prec': 'Horizontal precision of the GPS position',
+                                   'hrms': 'Horizontal root mean square error of the position',
+                                   'max_hdop': 'Highest horizontal dilution of precision (HDOP)',
+                                   'max_pdop': 'Highest position dilution of precision (PDOP)',
+                                   'point_id': 'Point number in the GPS file',
+                                   'rcvr_type': 'Type of the GPS receiver',
+                                   'roverfile': 'File of the GPS receiver in the field',
+                                   'sats': 'Number of satellites',
+                                   'std_dev': 'Standard deviation of the GPS positions',
+                                   'unfilt_pos': 'Number of GPS positions before filtering',
+                                   'update_sta': 'Whether the feature is new or updated',
+                                   'vert_prec': 'Vertical precision of the GPS position',
+                                   'vrms': 'Vertical root mean square error of the position',
+                                   'worst_horz': 'Worst horizontal precision of the GPS positions',
+                                   'worst_vert': 'Worst vertical precision of the GPS positions'},
+                        'needs': 3,
+                        'signature': {'avg_horz_p',
+                                      'avg_vert_p',
+                                      'corr_type',
+                                      'data_dicti',
+                                      'datafile',
+                                      'feat_name',
+                                      'filt_pos',
+                                      'gnss_3dlen',
+                                      'gnss_area',
+                                      'gnss_heigh',
+                                      'gnss_lengt',
+                                      'gps_3dleng',
+                                      'gps_area',
+                                      'gps_date',
+                                      'gps_height',
+                                      'gps_length',
+                                      'gps_second',
+                                      'gps_time',
+                                      'gps_week',
+                                      'horz_prec',
+                                      'hrms',
+                                      'max_hdop',
+                                      'max_pdop',
+                                      'rcvr_type',
+                                      'roverfile',
+                                      'sats',
+                                      'std_dev',
+                                      'unfilt_pos',
+                                      'update_sta',
+                                      'vert_prec',
+                                      'vrms',
+                                      'worst_horz',
+                                      'worst_vert'}},
+ 'FEMA flood hazard layers': {'fields': {'ar_revert': 'Flood zone if the area restudied loses its protection',
+                                         'ar_subtrv': 'Subtype of the flood zone if the area loses its protection',
+                                         'base_typ': 'Type of the base map',
+                                         'bfe_ln_id': 'Identifier of the base flood elevation line',
+                                         'bfe_revert': 'Base flood elevation if the area loses its protection',
+                                         'dep_revert': 'Flood depth if the area loses its protection',
+                                         'depth': 'Depth of the flood water',
+                                         'dfirm_id': 'Identifier of the digital flood insurance rate map',
+                                         'dual_zone': 'Whether the area has two flood zones',
+                                         'eff_date': 'Date when the flood map took effect',
+                                         'firm_id': 'Identifier of the flood insurance rate map panel',
+                                         'firm_pan': 'Number of the flood insurance rate map panel',
+                                         'fld_ar_id': 'Identifier of the flood hazard area',
+                                         'fld_zone': 'Flood zone',
+                                         'gfid': 'Identifier of the flood dataset',
+                                         'len_unit': 'Unit of the elevation or depth',
+                                         'panel': 'Panel number of the flood map',
+                                         'panel_typ': 'Type of the flood map panel',
+                                         'pcomm': 'Community number on the flood map panel',
+                                         'pnp_reason': 'Reason why the flood map panel was not printed',
+                                         'pre_date': 'Date of the preliminary flood map',
+                                         'profxs_txt': 'Label of the cross section on the flood profile',
+                                         'sfha_tf': 'Whether the area is in a special flood hazard area',
+                                         'source_cit': 'Source of the flood data',
+                                         'st_fips': 'State code (FIPS)',
+                                         'start_id': 'Identifier of the point where stream distances start',
+                                         'static_bfe': 'Base flood elevation where it is the same in the whole area',
+                                         'stream_stn': 'Distance along the stream',
+                                         'strmbed_el': 'Elevation of the stream bed',
+                                         'study_typ': 'Type of the flood study',
+                                         'suffix': 'Suffix of the flood map panel',
+                                         'v_datum': 'Vertical datum of the elevations',
+                                         'vel_unit': 'Unit of the water speed',
+                                         'velocity': 'Speed of the flood water',
+                                         'version_id': 'Version of the flood map data',
+                                         'wsel_reg': 'Water surface elevation of the base flood',
+                                         'wtr_nm': 'Name of the water body',
+                                         'xs_ln_id': 'Identifier of the cross section',
+                                         'xs_ln_typ': 'Type of the cross section',
+                                         'xs_ltr': 'Letter of the cross section',
+                                         'zone_subty': 'Subtype of the flood zone'},
+                              'needs': 2,
+                              'signature': {'ar_revert',
+                                            'ar_subtrv',
+                                            'bfe_ln_id',
+                                            'bfe_revert',
+                                            'dep_revert',
+                                            'dfirm_id',
+                                            'dual_zone',
+                                            'firm_id',
+                                            'firm_pan',
+                                            'fld_ar_id',
+                                            'fld_zone',
+                                            'panel_typ',
+                                            'pcomm',
+                                            'pnp_reason',
+                                            'profxs_txt',
+                                            'sfha_tf',
+                                            'st_fips',
+                                            'static_bfe',
+                                            'strmbed_el',
+                                            'study_typ',
+                                            'v_datum',
+                                            'vel_unit',
+                                            'wsel_reg',
+                                            'xs_ln_id',
+                                            'xs_ln_typ',
+                                            'xs_ltr',
+                                            'zone_subty'}},
+ 'US soil survey': {'fields': {'areasymbol': 'Symbol of the soil survey area',
+                               'mukey': 'Soil map unit key',
+                               'muname': 'Name of the soil map unit',
+                               'musym': 'Soil map unit symbol',
+                               'nationalmusym': 'National symbol of the soil map unit',
+                               'spatialver': 'Version of the soil map'},
+                    'needs': 2,
+                    'signature': {'areasymbol', 'mukey', 'muname', 'musym', 'musym_1', 'nationalmusym', 'spatialver'}},
+ 'Esri demographic layers': {'fields': {'age_65_up': 'Number of people aged 65 and over',
+                                        'age_under5': 'Number of people under 5 years old',
+                                        'ameri_es': 'Number of American Indian and Alaska Native people',
+                                        'asian': 'Number of Asian people',
+                                        'ave_fam_sz': 'Average family size',
+                                        'ave_hh_sz': 'Average household size',
+                                        'avg_sale07': 'Average farm sales in 2007',
+                                        'avg_sale12': 'Average farm sales in 2012',
+                                        'avg_sale97': 'Average farm sales in 1997',
+                                        'avg_size07': 'Average farm size in 2007',
+                                        'avg_size12': 'Average farm size in 2012',
+                                        'avg_size97': 'Average farm size in 1997',
+                                        'black': 'Number of Black or African American people',
+                                        'cnty_fips': 'County code (FIPS)',
+                                        'crop_acr07': 'Cropland in acres in 2007',
+                                        'crop_acr12': 'Cropland in acres in 2012',
+                                        'crop_acr97': 'Cropland in acres in 1997',
+                                        'families': 'Number of families',
+                                        'females': 'Number of females',
+                                        'fhh_child': 'Number of households of a woman with children and no husband',
+                                        'hawn_pi': 'Number of Native Hawaiian and Pacific Islander people',
+                                        'hispanic': 'Number of Hispanic or Latino people',
+                                        'households': 'Number of households',
+                                        'hse_units': 'Number of housing units',
+                                        'hsehld_1_f': 'Number of women living alone',
+                                        'hsehld_1_m': 'Number of men living alone',
+                                        'males': 'Number of males',
+                                        'marhh_chd': 'Number of married-couple households with children',
+                                        'marhh_no_c': 'Number of married-couple households without children',
+                                        'med_age': 'Median age',
+                                        'med_age_f': 'Median age of females',
+                                        'med_age_m': 'Median age of males',
+                                        'mhh_child': 'Number of households of a man with children and no wife',
+                                        'mult_race': 'Number of people of two or more races',
+                                        'no_farms02': 'Number of farms in 2002',
+                                        'no_farms07': 'Number of farms in 2007',
+                                        'no_farms12': 'Number of farms in 2012',
+                                        'no_farms97': 'Number of farms in 1997',
+                                        'other': 'Number of people of another race',
+                                        'owner_occ': 'Number of housing units occupied by the owner',
+                                        'pop00_sqmi': 'Population per square mile in 2000',
+                                        'pop10_sqmi': 'Population per square mile in 2010',
+                                        'pop12_sqmi': 'Population per square mile in 2012',
+                                        'pop90_sqmi': 'Population per square mile in 1990',
+                                        'pop99_sqmi': 'Population per square mile in 1999',
+                                        'pop_sqmi': 'Population per square mile',
+                                        'popch00_10': 'Population change from 2000 to 2010',
+                                        'popch80_90': 'Population change from 1980 to 1990',
+                                        'popch90_00': 'Population change from 1990 to 2000',
+                                        'popch90_99': 'Population change from 1990 to 1999',
+                                        'renter_occ': 'Number of housing units occupied by a renter',
+                                        'sqmi': 'Area in square miles',
+                                        'vacant': 'Number of vacant housing units',
+                                        'white': 'Number of White people'},
+                             'needs': 3,
+                             'signature': {'age_65_up',
+                                           'age_under5',
+                                           'ameri_es',
+                                           'ave_fam_sz',
+                                           'ave_hh_sz',
+                                           'avg_sale07',
+                                           'avg_sale97',
+                                           'avg_size07',
+                                           'avg_size97',
+                                           'cnty_fips',
+                                           'crop_acr07',
+                                           'crop_acr97',
+                                           'fhh_child',
+                                           'hawn_pi',
+                                           'hse_units',
+                                           'hsehld_1_f',
+                                           'hsehld_1_m',
+                                           'marhh_chd',
+                                           'marhh_no_c',
+                                           'med_age',
+                                           'med_age_f',
+                                           'med_age_m',
+                                           'mhh_child',
+                                           'mult_race',
+                                           'no_farms02',
+                                           'no_farms07',
+                                           'no_farms12',
+                                           'no_farms97',
+                                           'pop00_sqmi',
+                                           'pop10_sqmi',
+                                           'pop12_sqmi',
+                                           'pop90_sqmi'}},
+ 'ArcGIS hot spot analysis': {'fields': {'cotype': 'Type of the cluster or outlier',
+                                         'gi_bin': 'Confidence class of the hot spot or cold spot',
+                                         'gipvalue': 'Hot spot p-value (Gi*)',
+                                         'gizscore': 'Hot spot z-score (Gi*)',
+                                         'lmiindex': "Local Moran's I index",
+                                         'lmipvalue': "P-value of the local Moran's I",
+                                         'lmizscore': "Z-score of the local Moran's I",
+                                         'nneighbors': 'Number of neighbors in the analysis',
+                                         'source_id': 'Row number of the feature in the source layer'},
+                              'needs': 2,
+                              'signature': {'cotype', 'gi_bin', 'gipvalue', 'gizscore', 'lmiindex', 'lmipvalue', 'lmizscore', 'nneighbors'}},
+ 'ArcGIS nearest feature analysis': {'fields': {'near_angle': 'Direction to the nearest feature',
+                                                'near_dist': 'Distance to the nearest feature',
+                                                'near_fc': 'Layer of the nearest feature',
+                                                'near_fid': 'Row number of the nearest feature',
+                                                'near_rank': 'Rank of the feature by distance',
+                                                'near_x': 'X coordinate of the nearest location',
+                                                'near_y': 'Y coordinate of the nearest location'},
+                                     'needs': 2,
+                                     'signature': {'near_angle', 'near_dist', 'near_fc', 'near_fid', 'near_rank', 'near_x', 'near_y'}},
+ 'US street address ranges': {'fields': {'cfcc': 'Census feature class code of the road',
+                                         'fcc': 'Feature class code of the road',
+                                         'fedirp': 'Direction before the street name',
+                                         'fedirs': 'Direction after the street name',
+                                         'fename': 'Name of the street',
+                                         'fetype': 'Type of the street',
+                                         'fraddl': 'First address number on the left side',
+                                         'fraddr': 'First address number, on the right side where the table has both sides',
+                                         'fromleft': 'First address number on the left side',
+                                         'fromright': 'First address number on the right side',
+                                         'l_add_from': 'First address number on the left side',
+                                         'l_add_to': 'Last address number on the left side',
+                                         'l_f_add': 'First address number on the left side',
+                                         'l_t_add': 'Last address number on the left side',
+                                         'l_zip': 'Zip code on the left side',
+                                         'lfromadd': 'First address number on the left side',
+                                         'ltoadd': 'Last address number on the left side',
+                                         'pre_dir': 'Direction before the street name',
+                                         'pre_type': 'Street type before the street name',
+                                         'predir': 'Direction before the street name',
+                                         'pretype': 'Street type before the street name',
+                                         'r_add_from': 'First address number on the right side',
+                                         'r_add_to': 'Last address number on the right side',
+                                         'r_f_add': 'First address number on the right side',
+                                         'r_t_add': 'Last address number on the right side',
+                                         'r_zip': 'Zip code on the right side',
+                                         'rfromadd': 'First address number on the right side',
+                                         'rtoadd': 'Last address number on the right side',
+                                         'street_suf': 'Street type after the street name',
+                                         'suf_dir': 'Direction after the street name',
+                                         'sufdir': 'Direction after the street name',
+                                         'toaddl': 'Last address number on the left side',
+                                         'toaddr': 'Last address number, on the right side where the table has both sides',
+                                         'toleft': 'Last address number on the left side',
+                                         'toright': 'Last address number on the right side',
+                                         'zipl': 'Zip code on the left side',
+                                         'zipr': 'Zip code on the right side'},
+                              'needs': 3,
+                              'signature': {'cfcc',
+                                            'fcc',
+                                            'fedirp',
+                                            'fedirs',
+                                            'fename',
+                                            'fetype',
+                                            'fraddl',
+                                            'fraddr',
+                                            'fromleft',
+                                            'fromright',
+                                            'l_add_from',
+                                            'l_add_to',
+                                            'l_f_add',
+                                            'l_t_add',
+                                            'l_zip',
+                                            'lfromadd',
+                                            'ltoadd',
+                                            'pre_dir',
+                                            'pre_type',
+                                            'predir',
+                                            'pretype',
+                                            'r_add_from',
+                                            'r_add_to',
+                                            'r_f_add',
+                                            'r_t_add',
+                                            'r_zip',
+                                            'rfromadd',
+                                            'rtoadd',
+                                            'suf_dir',
+                                            'sufdir',
+                                            'toaddl',
+                                            'toaddr',
+                                            'toleft',
+                                            'toright',
+                                            'zipl',
+                                            'zipr'}},
+ 'Norwegian road database': {'fields': {'nvdb_href': 'Link to the object in the Norwegian road database', 'nvdb_id': 'Identifier in the Norwegian road database'},
+                             'needs': 2,
+                             'signature': {'nvdb_egenskaper', 'nvdb_href', 'nvdb_id', 'nvdb_versjon'}},
+ 'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, such as a specimen or observation',
                             'catalognumber': 'Catalogue number in the collection',
                             'class': 'Class in the classification of the organism',
                             'collectioncode': 'Collection that holds the record',
@@ -1004,9 +2214,18 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                             'vernacularname': 'Common name',
                             'year': 'Year of the observation'},
                  'needs': 3,
-                 'signature': {'basisofrecord', 'catalognumber', 'countrycode', 'decimallatitude', 'decimallongitude',
-                               'eventdate', 'individualcount', 'institutioncode', 'occurrenceid', 'recordedby',
-                               'scientificname', 'taxonkey'}},
+                 'signature': {'basisofrecord',
+                               'catalognumber',
+                               'countrycode',
+                               'decimallatitude',
+                               'decimallongitude',
+                               'eventdate',
+                               'individualcount',
+                               'institutioncode',
+                               'occurrenceid',
+                               'recordedby',
+                               'scientificname',
+                               'taxonkey'}},
  'Eurostat GISCO': {'fields': {'capt': 'Name of the capital',
                                'cc_stat': 'Whether the country is an EU candidate',
                                'cntr_code': 'Two-letter country code',
@@ -1024,8 +2243,7 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                                'nuts_name': 'Name in the local script',
                                'urbn_type': 'Urban and rural class'},
                     'needs': 3,
-                    'signature': {'cntr_code', 'coast_type', 'levl_code', 'mount_type', 'name_latn', 'nuts_id',
-                                  'nuts_name', 'urbn_type'}},
+                    'signature': {'name_latn', 'coast_type', 'urbn_type', 'nuts_name', 'mount_type', 'levl_code', 'cntr_code', 'nuts_id'}},
  'French national address base': {'fields': {'cad_parcelles': 'Cadastral parcels of the address',
                                              'certification_commune': 'Whether the commune certified the address',
                                              'code_insee': 'INSEE code of the commune',
@@ -1043,8 +2261,7 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                                              'x': 'X coordinate in the national projection',
                                              'y': 'Y coordinate in the national projection'},
                                   'needs': 3,
-                                  'signature': {'cad_parcelles', 'certification_commune', 'code_insee', 'id_fantoir',
-                                                'libelle_acheminement', 'nom_afnor', 'nom_commune', 'nom_voie'}},
+                                  'signature': {'libelle_acheminement', 'id_fantoir', 'code_insee', 'certification_commune', 'nom_voie', 'nom_commune', 'nom_afnor', 'cad_parcelles'}},
  'GADM': {'fields': {'cc_1': 'Local code of the level 1 area',
                      'cc_2': 'Local code of the level 2 area',
                      'cc_3': 'Local code of the level 3 area',
@@ -1089,8 +2306,7 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                      'varname_4': 'Variant names of the level 4 area',
                      'varname_5': 'Variant names of the level 5 area'},
           'needs': 3,
-          'signature': {'cc_1', 'engtype_1', 'gid_0', 'gid_1', 'hasc_1', 'name_1', 'nl_name_1', 'type_1',
-                        'varname_1'}},
+          'signature': {'nl_name_1', 'cc_1', 'engtype_1', 'varname_1', 'gid_0', 'name_1', 'hasc_1', 'type_1', 'gid_1'}},
  'GTFS reference': {'fields': {'agency_fare_url': 'Web link for buying tickets',
                                'agency_id': 'Identifier of the transit agency',
                                'agency_lang': 'Main language of the transit agency',
@@ -1147,11 +2363,30 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                                'wheelchair_boarding': 'Whether wheelchair boarding is possible',
                                'zone_id': 'Fare zone of the stop'},
                     'needs': 2,
-                    'signature': {'agency_id', 'agency_name', 'agency_url', 'arrival_time', 'departure_time',
-                                  'exception_type', 'monday', 'route_id', 'route_long_name', 'route_short_name',
-                                  'route_type', 'service_id', 'shape_id', 'shape_pt_lat', 'shape_pt_lon',
-                                  'shape_pt_sequence', 'start_date', 'stop_id', 'stop_lat', 'stop_lon', 'stop_name',
-                                  'stop_sequence', 'trip_headsign', 'trip_id'}},
+                    'signature': {'agency_id',
+                                  'agency_name',
+                                  'agency_url',
+                                  'arrival_time',
+                                  'departure_time',
+                                  'exception_type',
+                                  'monday',
+                                  'route_id',
+                                  'route_long_name',
+                                  'route_short_name',
+                                  'route_type',
+                                  'service_id',
+                                  'shape_id',
+                                  'shape_pt_lat',
+                                  'shape_pt_lon',
+                                  'shape_pt_sequence',
+                                  'start_date',
+                                  'stop_id',
+                                  'stop_lat',
+                                  'stop_lon',
+                                  'stop_name',
+                                  'stop_sequence',
+                                  'trip_headsign',
+                                  'trip_id'}},
  'GeoNames': {'fields': {'admin1_code': 'First-level administrative code',
                          'admin2_code': 'Second-level administrative code',
                          'admin3_code': 'Third-level administrative code',
@@ -1172,8 +2407,7 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                          'population': 'Population of the place',
                          'timezone': 'Time zone'},
               'needs': 4,
-              'signature': {'admin1_code', 'alternatenames', 'asciiname', 'cc2', 'dem', 'feature_class',
-                            'feature_code', 'geonameid'}},
+              'signature': {'geonameid', 'asciiname', 'dem', 'feature_class', 'alternatenames', 'cc2', 'admin1_code', 'feature_code'}},
  'HydroBASINS': {'fields': {'coast': 'Whether the basin is a coastal group',
                             'dist_main': 'Distance to the main outlet',
                             'dist_sink': 'Distance to the next sink downstream',
@@ -1188,8 +2422,127 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                             'sub_area': 'Area of the basin',
                             'up_area': 'Total upstream area'},
                  'needs': 3,
-                 'signature': {'dist_sink', 'hybas_id', 'main_bas', 'next_down', 'next_sink', 'pfaf_id', 'sub_area',
-                               'up_area'}},
+                 'signature': {'next_sink', 'main_bas', 'dist_sink', 'next_down', 'sub_area', 'pfaf_id', 'hybas_id', 'up_area'}},
+ 'KML from ArcGIS': {'fields': {'base': 'Base height', 'begintime': 'Start time', 'endtime': 'End time', 'folderpath': 'Folder in the KML file', 'name': 'Name'},
+                     'needs': 3,
+                     'signature': {'snippet', 'clamped', 'folderpath', 'tessellate', 'altitudemo', 'begintime', 'endtime', 'symbolid', 'popupinfo', 'extruded', 'timestamp', 'altitudemode'}},
+ 'NENA NG9-1-1 addresses and roads': {'fields': {'add_number': 'Address number',
+                                                 'addcode': 'Additional code of the address',
+                                                 'addcode_l': 'Additional code on the left side',
+                                                 'addcode_r': 'Additional code on the right side',
+                                                 'adddatauri': 'Web address of additional data',
+                                                 'addnum_pre': 'Prefix of the address number',
+                                                 'addnum_suf': 'Suffix of the address number',
+                                                 'addtl_loc': 'Additional location information',
+                                                 'adnumpre_l': 'Address number prefix on the left side',
+                                                 'adnumpre_r': 'Address number prefix on the right side',
+                                                 'building': 'Building',
+                                                 'country': 'Country',
+                                                 'country_l': 'Country on the left side',
+                                                 'country_r': 'Country on the right side',
+                                                 'county': 'County',
+                                                 'county_l': 'County on the left side',
+                                                 'county_r': 'County on the right side',
+                                                 'dateupdate': 'Date the record was last updated',
+                                                 'discrpagid': 'Agency that corrects discrepancies',
+                                                 'effective': 'Date the record becomes active',
+                                                 'elev': 'Elevation',
+                                                 'esn': 'Emergency service number',
+                                                 'esn_l': 'Emergency service number on the left side',
+                                                 'esn_r': 'Emergency service number on the right side',
+                                                 'expire': 'Date the record expires',
+                                                 'floor': 'Floor',
+                                                 'fromaddr_l': 'First address number on the left side',
+                                                 'fromaddr_r': 'First address number on the right side',
+                                                 'inc_muni': 'Incorporated municipality',
+                                                 'incmuni_l': 'Incorporated municipality on the left side',
+                                                 'incmuni_r': 'Incorporated municipality on the right side',
+                                                 'landmkname': 'Complete landmark name',
+                                                 'lat': 'Latitude',
+                                                 'long': 'Longitude',
+                                                 'lst_name': 'Legacy street name',
+                                                 'lst_posdir': 'Legacy direction after the street name',
+                                                 'lst_predir': 'Legacy direction before the street name',
+                                                 'lst_type': 'Legacy street type',
+                                                 'milepost': 'Milepost',
+                                                 'msagcomm': 'Community name in the Master Street Address Guide',
+                                                 'msagcomm_l': 'Community in the Master Street Address Guide on the left side',
+                                                 'msagcomm_r': 'Community in the Master Street Address Guide on the right side',
+                                                 'nbrhd_comm': 'Neighborhood community',
+                                                 'nbrhdcom_l': 'Neighborhood community on the left side',
+                                                 'nbrhdcom_r': 'Neighborhood community on the right side',
+                                                 'oneway': 'One-way direction of the road',
+                                                 'parity_l': 'Odd or even numbers on the left side',
+                                                 'parity_r': 'Odd or even numbers on the right side',
+                                                 'place_type': 'Type of the place',
+                                                 'placement': 'Method used to place the point',
+                                                 'post_code': 'Postal code',
+                                                 'post_code4': 'ZIP plus 4 code',
+                                                 'post_comm': 'Postal community name',
+                                                 'postcode_l': 'Postal code on the left side',
+                                                 'postcode_r': 'Postal code on the right side',
+                                                 'postcomm_l': 'Postal community name on the left side',
+                                                 'postcomm_r': 'Postal community name on the right side',
+                                                 'rcl_nguid': 'Globally unique identifier of the road centerline',
+                                                 'roadclass': 'Road class',
+                                                 'room': 'Room',
+                                                 'seat': 'Seat',
+                                                 'site_nguid': 'Globally unique identifier of the address point',
+                                                 'siteaddid': 'Identifier of the address point',
+                                                 'speedlimit': 'Speed limit',
+                                                 'st_name': 'Street name',
+                                                 'st_posdir': 'Direction after the street name',
+                                                 'st_posmod': 'Word after the street name that is not a direction or type',
+                                                 'st_postyp': 'Street type after the street name',
+                                                 'st_predir': 'Direction before the street name',
+                                                 'st_premod': 'Word before the street name that is not a direction or type',
+                                                 'st_presep': 'Separator between the street type and the street name',
+                                                 'st_pretyp': 'Street type before the street name',
+                                                 'state': 'State',
+                                                 'state_l': 'State on the left side',
+                                                 'state_r': 'State on the right side',
+                                                 'toaddr_l': 'Last address number on the left side',
+                                                 'toaddr_r': 'Last address number on the right side',
+                                                 'uninc_comm': 'Unincorporated community',
+                                                 'uninccom_l': 'Unincorporated community on the left side',
+                                                 'uninccom_r': 'Unincorporated community on the right side',
+                                                 'unit': 'Unit',
+                                                 'valid_l': 'Whether the left address range is valid',
+                                                 'valid_r': 'Whether the right address range is valid'},
+                                      'needs': 3,
+                                      'signature': {'add_number',
+                                                    'addnum_pre',
+                                                    'addnum_suf',
+                                                    'esn_l',
+                                                    'esn_r',
+                                                    'fromaddr_l',
+                                                    'fromaddr_r',
+                                                    'inc_muni',
+                                                    'landmkname',
+                                                    'lst_name',
+                                                    'lst_posdir',
+                                                    'lst_predir',
+                                                    'lst_type',
+                                                    'msagcomm',
+                                                    'msagcomm_l',
+                                                    'msagcomm_r',
+                                                    'nbrhd_comm',
+                                                    'parity_l',
+                                                    'parity_r',
+                                                    'post_comm',
+                                                    'rcl_nguid',
+                                                    'site_nguid',
+                                                    'siteaddid',
+                                                    'st_posdir',
+                                                    'st_posmod',
+                                                    'st_postyp',
+                                                    'st_predir',
+                                                    'st_premod',
+                                                    'st_presep',
+                                                    'st_pretyp',
+                                                    'toaddr_l',
+                                                    'toaddr_r',
+                                                    'uninc_comm'}},
  'NOAA GHCN Daily': {'fields': {'data_value': 'Value of the element',
                                 'date': 'Date of the observation',
                                 'element': 'Element measured, such as TMAX or PRCP',
@@ -1199,8 +2552,7 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                                 'q_flag': 'Quality flag',
                                 's_flag': 'Source flag'},
                      'needs': 3,
-                     'signature': {'data_value', 'element', 'gsn_flag', 'hcn_crn_flag', 'm_flag', 'obs_time',
-                                   'q_flag', 's_flag', 'wmo_id'}},
+                     'signature': {'s_flag', 'q_flag', 'wmo_id', 'm_flag', 'gsn_flag', 'data_value', 'obs_time', 'hcn_crn_flag', 'element'}},
  'NOAA GHCN stations': {'fields': {'elevation': 'Elevation of the station',
                                    'gsn_flag': 'Whether the station is in the GCOS Surface Network',
                                    'hcn_crn_flag': 'Whether the station is in a US climatology or reference network',
@@ -1211,7 +2563,7 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                                    'state': 'State or province of the station',
                                    'wmo_id': 'World Meteorological Organization station number'},
                         'needs': 2,
-                        'signature': {'hcn_crn_flag', 'gsn_flag', 'wmo_id'}},
+                        'signature': {'gsn_flag', 'hcn_crn_flag', 'wmo_id'}},
  'NOAA Global Summary of the Day': {'fields': {'date': 'Date of the observations',
                                                'dewp': 'Mean dew point for the day',
                                                'dewp_attributes': 'Number of observations behind the mean dew point',
@@ -1229,22 +2581,19 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                                                'prcp': 'Total precipitation for the day',
                                                'prcp_attributes': 'Source and period of the precipitation',
                                                'slp': 'Mean sea level pressure for the day',
-                                               'slp_attributes': 'Number of observations behind the sea level '
-                                                                 'pressure',
+                                               'slp_attributes': 'Number of observations behind the sea level pressure',
                                                'sndp': 'Snow depth for the day',
                                                'station': 'Station identifier',
                                                'stp': 'Mean station pressure for the day',
                                                'stp_attributes': 'Number of observations behind the station pressure',
                                                'temp': 'Mean temperature for the day',
-                                               'temp_attributes': 'Number of observations behind the mean '
-                                                                  'temperature',
+                                               'temp_attributes': 'Number of observations behind the mean temperature',
                                                'visib': 'Mean visibility for the day',
                                                'visib_attributes': 'Number of observations behind the visibility',
                                                'wdsp': 'Mean wind speed for the day',
                                                'wdsp_attributes': 'Number of observations behind the wind speed'},
                                     'needs': 4,
-                                    'signature': {'dewp', 'frshtt', 'gust', 'mxspd', 'prcp', 'slp', 'sndp', 'stp',
-                                                  'temp', 'visib', 'wdsp'}},
+                                    'signature': {'frshtt', 'dewp', 'prcp', 'stp', 'temp', 'wdsp', 'visib', 'sndp', 'mxspd', 'slp', 'gust'}},
  'NYC geography': {'fields': {'bbl': 'Borough, block and lot number of the tax lot',
                               'bin': 'Building identification number',
                               'boro_ct': 'Borough and census tract code',
@@ -1261,9 +2610,63 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                               'x_sp': 'X coordinate in the state plane system',
                               'y_sp': 'Y coordinate in the state plane system'},
                    'needs': 2,
-                   'signature': {'bbl', 'bct2020', 'bin', 'boro_ct', 'borocode', 'boroname', 'cb_num', 'cncldist',
-                                 'community_board', 'council_district', 'nta', 'nta_name', 'ntacode', 'ntaname',
-                                 'st_assem', 'st_senate'}},
+                   'signature': {'bbl',
+                                 'bct2020',
+                                 'bin',
+                                 'boro_ct',
+                                 'borocode',
+                                 'boroname',
+                                 'cb_num',
+                                 'cncldist',
+                                 'community_board',
+                                 'council_district',
+                                 'nta',
+                                 'nta_name',
+                                 'ntacode',
+                                 'ntaname',
+                                 'st_assem',
+                                 'st_senate'}},
+ 'National Bridge Inventory': {'fields': {'adt_029': 'Average daily traffic',
+                                          'bridge_condition': 'Condition of the bridge',
+                                          'channel_cond_061': 'Condition rating of the channel',
+                                          'county_code_003': 'County code',
+                                          'culvert_cond_062': 'Condition rating of the culvert',
+                                          'date_of_inspect_090': 'Date of the inspection',
+                                          'deck_cond_058': 'Condition rating of the deck',
+                                          'deck_width_mt_052': 'Width of the deck',
+                                          'detour_kilos_019': 'Length of the detour',
+                                          'facility_carried_007': 'Road carried by the bridge',
+                                          'features_desc_006a': 'Features crossed by the bridge',
+                                          'lat_016': 'Latitude in degrees, minutes and seconds',
+                                          'long_017': 'Longitude in degrees, minutes and seconds',
+                                          'maintenance_021': 'Code of the agency that maintains the bridge',
+                                          'max_span_len_mt_048': 'Length of the longest span',
+                                          'owner_022': 'Code of the owner',
+                                          'place_code_004': 'Place code',
+                                          'route_prefix_005b': 'Route signing prefix',
+                                          'state_code_001': 'State code',
+                                          'structure_len_mt_049': 'Length of the structure',
+                                          'structure_number_008': 'Structure number',
+                                          'substructure_cond_060': 'Condition rating of the substructure',
+                                          'superstructure_cond_059': 'Condition rating of the superstructure',
+                                          'traffic_lanes_on_028a': 'Number of lanes on the bridge',
+                                          'traffic_lanes_und_028b': 'Number of lanes under the bridge',
+                                          'year_adt_030': 'Year of the average daily traffic',
+                                          'year_built_027': 'Year built'},
+                               'needs': 3,
+                               'signature': {'adt_029',
+                                             'county_code_003',
+                                             'deck_cond_058',
+                                             'facility_carried_007',
+                                             'features_desc_006a',
+                                             'lat_016',
+                                             'long_017',
+                                             'route_prefix_005b',
+                                             'state_code_001',
+                                             'structure_number_008',
+                                             'substructure_cond_060',
+                                             'superstructure_cond_059',
+                                             'year_built_027'}},
  'Natural Earth': {'fields': {'adm0_a3': 'Three-letter code of the country',
                               'adm0cap': 'Whether the place is a national capital',
                               'adm0name': 'Name of the country',
@@ -1308,8 +2711,7 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                               'wb_a3': 'World Bank three-letter country code',
                               'wikidataid': 'Wikidata identifier'},
                    'needs': 3,
-                   'signature': {'adm0_a3', 'featurecla', 'labelrank', 'min_label', 'min_zoom', 'natscale', 'ne_id',
-                                 'scalerank', 'sov_a3', 'wikidataid'}},
+                   'signature': {'sov_a3', 'wikidataid', 'featurecla', 'ne_id', 'min_zoom', 'labelrank', 'min_label', 'adm0_a3', 'scalerank', 'natscale'}},
  'Ookla open data': {'fields': {'avg_d_kbps': 'Average download speed',
                                 'avg_lat_down_ms': 'Average latency during download',
                                 'avg_lat_ms': 'Average latency',
@@ -1322,6 +2724,7 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                                 'tile_y': 'Latitude of the tile centre'},
                      'needs': 2,
                      'signature': {'avg_u_kbps', 'quadkey', 'avg_d_kbps', 'avg_lat_ms'}},
+ 'OpenStreetMap extract': {'fields': {'fclass': 'OpenStreetMap feature class'}, 'needs': 2, 'signature': {'osm_id', 'fclass'}},
  'US Census TIGER/Line': {'fields': {'aland': 'Land area',
                                      'awater': 'Water area',
                                      'blkgrpce': 'Block group code',
@@ -1344,9 +2747,24 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                                      'stusps': 'Postal abbreviation of the state',
                                      'tractce': 'Census tract code'},
                           'needs': 2,
-                          'signature': {'aland', 'awater', 'blkgrpce', 'blockce', 'countyfp', 'cousubfp', 'funcstat',
-                                        'geoid', 'geoidfq', 'lsad', 'mtfcc', 'namelsad', 'placefp', 'statefp',
+                          'signature': {'aland',
+                                        'awater',
+                                        'blkgrpce',
+                                        'blockce',
+                                        'countyfp',
+                                        'cousubfp',
+                                        'funcstat',
+                                        'geoid',
+                                        'geoidfq',
+                                        'lsad',
+                                        'mtfcc',
+                                        'namelsad',
+                                        'placefp',
+                                        'statefp',
                                         'tractce'}},
+ 'US wetlands inventory': {'fields': {'acres': 'Area of the wetland', 'attribute': 'Wetland classification code', 'wetland_ty': 'Type of wetland', 'wetland_type': 'Type of wetland'},
+                           'needs': 3,
+                           'signature': {'qaqc_code', 'wetland_type', 'nwi_id', 'acres', 'wetland_ty', 'attribute'}},
  'USGS National Map': {'fields': {'arbolatesumkm': 'Total length of streams above',
                                   'areaacres': 'Area of the feature',
                                   'areasqkm': 'Area of the feature',
@@ -1393,13 +2811,27 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                                   'tnmid': 'National Map identifier',
                                   'tohuc': 'Downstream hydrologic unit code',
                                   'visibilityfilter': 'Smallest map scale at which to show the feature',
-                                  'wbarea_permanent_identifier': 'Identifier of the water body the line passes '
-                                                                 'through'},
+                                  'wbarea_permanent_identifier': 'Identifier of the water body the line passes through'},
                        'needs': 2,
-                       'signature': {'fcode', 'fdate', 'ftype', 'gnis_id', 'huc12', 'hydroseq', 'loaddate',
-                                     'metasourceid', 'permanent_identifier', 'permanentidentifier', 'reachcode',
-                                     'source_datadesc', 'source_datasetid', 'source_featureid', 'source_originator',
-                                     'sourcedatadesc', 'sourcefeatureid', 'sourceoriginator', 'tnmid',
+                       'signature': {'fcode',
+                                     'fdate',
+                                     'ftype',
+                                     'gnis_id',
+                                     'huc12',
+                                     'hydroseq',
+                                     'loaddate',
+                                     'metasourceid',
+                                     'permanent_identifier',
+                                     'permanentidentifier',
+                                     'reachcode',
+                                     'source_datadesc',
+                                     'source_datasetid',
+                                     'source_featureid',
+                                     'source_originator',
+                                     'sourcedatadesc',
+                                     'sourcefeatureid',
+                                     'sourceoriginator',
+                                     'tnmid',
                                      'visibilityfilter'}},
  'USGS earthquake catalogue': {'fields': {'depth': 'Depth of the earthquake',
                                           'deptherror': 'Uncertainty of the depth',
@@ -1424,13 +2856,56 @@ STANDARDS = {'Darwin Core': {'fields': {'basisofrecord': 'Basis of the record, s
                                           'type': 'Type of seismic event',
                                           'updated': 'Time of the latest update'},
                                'needs': 4,
-                               'signature': {'deptherror', 'dmin', 'gap', 'horizontalerror', 'mag', 'magerror',
-                                             'magnst', 'magtype', 'net', 'nst', 'rms'}}}
+                               'signature': {'gap', 'deptherror', 'magnst', 'magerror', 'dmin', 'rms', 'magtype', 'net', 'nst', 'horizontalerror', 'mag'}},
+ 'World Database on Protected Areas': {'fields': {'desig': 'Designation',
+                                                  'desig_eng': 'Designation in English',
+                                                  'desig_type': 'Type of designation',
+                                                  'gis_area': 'Area measured from the boundary',
+                                                  'gis_m_area': 'Marine area measured from the boundary',
+                                                  'gov_type': 'Type of governance',
+                                                  'int_crit': 'Criteria for international designations',
+                                                  'iso3': 'ISO country code',
+                                                  'iucn_cat': 'IUCN management category',
+                                                  'mang_auth': 'Management authority',
+                                                  'mang_plan': 'Management plan',
+                                                  'marine': 'Whether the site is on land, at the coast or marine',
+                                                  'metadataid': 'Metadata identifier',
+                                                  'name': 'Name of the site',
+                                                  'no_take': 'Whether fishing and extraction are forbidden',
+                                                  'no_tk_area': 'Area where fishing and extraction are forbidden',
+                                                  'orig_name': 'Name in the original language',
+                                                  'own_type': 'Type of ownership',
+                                                  'pa_def': 'Whether the site meets the definition of a protected area',
+                                                  'parent_iso3': 'ISO code of the parent country',
+                                                  'rep_area': 'Reported area',
+                                                  'rep_m_area': 'Reported marine area',
+                                                  'status': 'Legal status',
+                                                  'status_yr': 'Year of the legal status',
+                                                  'sub_loc': 'Subnational location code',
+                                                  'verif': 'Verification',
+                                                  'wdpa_pid': 'Parcel identifier in the World Database on Protected Areas',
+                                                  'wdpaid': 'Identifier in the World Database on Protected Areas'},
+                                       'needs': 3,
+                                       'signature': {'desig',
+                                                     'desig_eng',
+                                                     'desig_type',
+                                                     'gis_m_area',
+                                                     'gov_type',
+                                                     'int_crit',
+                                                     'iucn_cat',
+                                                     'mang_auth',
+                                                     'no_take',
+                                                     'orig_name',
+                                                     'rep_m_area',
+                                                     'status_yr',
+                                                     'wdpa_pid',
+                                                     'wdpaid'}}}
 DETAILS = {'Darwin Core': ({'depth': 'm', 'elevation': 'm'}, {'lastinterpreted': 'revision'}),
  'French national address base': ({'x': 'm', 'y': 'm'}, {}),
  'GTFS reference': ({}, {'end_date': 'validityExpires', 'start_date': 'validityBegins'}),
  'GeoNames': ({'dem': 'm', 'elevation': 'm'}, {'modification_date': 'revision'}),
  'HydroBASINS': ({'dist_main': 'km', 'dist_sink': 'km', 'sub_area': 'km²', 'up_area': 'km²'}, {}),
+ 'NENA NG9-1-1 addresses and roads': ({'lat': 'degrees', 'long': 'degrees'}, {'dateupdate': 'revision'}),
  'NOAA GHCN stations': ({'elevation': 'm'}, {}),
  'NOAA Global Summary of the Day': ({'dewp': '°F',
                                      'elevation': 'm',
@@ -1447,26 +2922,26 @@ DETAILS = {'Darwin Core': ({'depth': 'm', 'elevation': 'm'}, {'lastinterpreted':
                                      'wdsp': 'kn'},
                                     {}),
  'NYC geography': ({'x_sp': 'US survey feet', 'y_sp': 'US survey feet'}, {}),
+ 'National Bridge Inventory': ({'deck_width_mt_052': 'm', 'detour_kilos_019': 'km', 'max_span_len_mt_048': 'm', 'structure_len_mt_049': 'm'}, {'date_of_inspect_090': 'observation'}),
  'Natural Earth': ({'gdp_md': 'million US dollars', 'label_x': 'degrees', 'label_y': 'degrees'}, {}),
  'Ookla open data': ({'avg_d_kbps': 'kbps', 'avg_u_kbps': 'kbps', 'tile_x': 'degrees', 'tile_y': 'degrees'}, {}),
  'US Census TIGER/Line': ({'aland': 'm²', 'awater': 'm²', 'intptlat': 'degrees', 'intptlon': 'degrees'}, {}),
+ 'US wetlands inventory': ({'acres': 'acres'}, {}),
  'USGS National Map': ({'arbolatesumkm': 'km', 'elevation': 'ft'}, {}),
- 'USGS earthquake catalogue': ({'depth': 'km',
-                                'deptherror': 'km',
-                                'dmin': 'degrees',
-                                'gap': 'degrees',
-                                'horizontalerror': 'km',
-                                'rms': 's'},
-                               {'updated': 'revision'})}
+ 'USGS earthquake catalogue': ({'depth': 'km', 'deptherror': 'km', 'dmin': 'degrees', 'gap': 'degrees', 'horizontalerror': 'km', 'rms': 's'}, {'updated': 'revision'}),
+ 'World Database on Protected Areas': ({'gis_area': 'km²', 'gis_m_area': 'km²', 'no_tk_area': 'km²', 'rep_area': 'km²', 'rep_m_area': 'km²'}, {})}
 KEYS = {'Darwin Core': ['gbifid'],
  'Eurostat GISCO': ['nuts_id'],
  'GADM': ['gid_1'],
  'GeoNames': ['geonameid'],
  'HydroBASINS': ['hybas_id'],
+ 'NENA NG9-1-1 addresses and roads': ['site_nguid', 'rcl_nguid'],
  'Natural Earth': ['ne_id'],
  'US Census TIGER/Line': ['geoid'],
  'USGS National Map': ['permanent_identifier', 'permanentidentifier', 'tnmid'],
- 'USGS earthquake catalogue': ['id']}
-
-# The standard lets each publisher choose the unit, or it depends on another field.
-UNIT_VARIES = {'GTFS reference': {'shape_dist_traveled'}, 'NOAA GHCN Daily': {'data_value'}}
+ 'USGS earthquake catalogue': ['id'],
+ 'World Database on Protected Areas': ['wdpa_pid']}
+# These say what a field holds, but the unit depends on the project.
+UNITS_OPEN = frozenset({'ArcGIS CAD layers', 'ArcGIS hot spot analysis', 'ArcGIS nearest feature analysis', 'Esri demographic layers', 'FEMA flood hazard layers',
+                        'GPS survey exports', 'Norwegian road database', 'US soil survey', 'US street address ranges'})
+UNIT_VARIES = {'GTFS reference': {'shape_dist_traveled'}, 'KML from ArcGIS': {'base'}, 'NENA NG9-1-1 addresses and roads': {'elev', 'speedlimit'}, 'NOAA GHCN Daily': {'data_value'}}

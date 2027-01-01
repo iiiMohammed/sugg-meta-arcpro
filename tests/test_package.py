@@ -29,21 +29,24 @@ def test_package_matches_git_and_rebuilds_identically(tmp_path, source):
     first = build("first-review.zip")
     assert first.read_bytes() == build("second-review.zip").read_bytes()
     expected = {"README.md", "docs/author-guide.md", "config/metadata-defaults.example.json",
-                "src/suggest_metadata.pyt", "src/metadata_author/__init__.py", "src/metadata_author/readers.py",
+                "src/suggest_metadata.pyt", "src/suggest_metadata.SuggestMetadata.pyt.xml", "src/metadata_author/__init__.py", "src/metadata_author/readers.py",
                 "src/metadata_author/profile.py", "src/metadata_author/fieldrules.py", "src/metadata_author/mdgen.py",
-                "src/metadata_author/missing.py", "src/metadata_author/glossary.py",
-                "src/metadata_author/meanings.py", "src/metadata_author/shapes.py"}
+                "src/metadata_author/missing.py", "src/metadata_author/arabic.py", "src/metadata_author/glossary.py",
+                "src/metadata_author/meanings.py", "src/metadata_author/shapes.py", "src/metadata_author/context.py", "src/metadata_author/exposure.py",
+                "src/metadata_author/checks.py", "src/metadata_author/people.py",
+                "src/metadata_author/standards.py", "src/metadata_author/words.py"}
     expected.update(f"docs/images/{name}.png" for name in (
         "catalog-toolbox", "showcase-buildings", "showcase-districts", "showcase-map", "showcase-permits",
         "showcase-stops", "showcase-trees", "tool-fields", "tool-form"))
     if source:
         expected.update({".gitattributes", ".gitignore", "pytest.ini", "scripts/package.py", "tests/pro_map.py",
                          "tests/showcase.py", "tests/smoke_pro.py", "tests/test_package.py", "tests/test_showcase.py",
-                         "tests/test_repository.py", "tests/unit/test_fieldrules.py", "tests/unit/test_mdgen.py",
-                         "tests/unit/test_missing.py", "tests/unit/test_keys.py", "tests/unit/test_links.py",
+                         "tests/test_repository.py", "tests/unit/test_arabic.py", "tests/unit/test_basics.py", "tests/unit/test_people.py", "tests/unit/test_checks.py", "tests/unit/test_context.py", "tests/unit/test_exposure.py",
+                         "tests/unit/test_fieldrules.py", "tests/unit/test_mdgen.py",
+                         "tests/unit/test_missing.py", "tests/unit/test_keys.py", "tests/unit/test_last_basics.py", "tests/unit/test_links.py",
                          "tests/unit/test_missing.py", "tests/unit/test_meanings.py",
                          "tests/unit/test_profile.py", "tests/unit/test_readers.py", "tests/unit/test_shapes.py",
-                         "tests/unit/test_toolbox.py"})
+                         "tests/unit/test_standards.py", "tests/unit/test_toolbox.py"})
     expected.add("LICENSE")
     names = subprocess.check_output(["git", "ls-tree", "--name-only", "HEAD"], cwd=ROOT).decode().splitlines()
     expected.update({"LICENSE", "NOTICE"}.intersection(names))

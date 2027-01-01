@@ -2,14 +2,16 @@
 """Build field inventories and English item descriptions from a stream of records."""
 
 import functools
+import itertools
 import math
 import re
 import unicodedata
+from collections import Counter
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
-from html import escape
+from html import escape, unescape
 
-from . import fieldrules, glossary, meanings, missing, shapes
+from . import checks, context, exposure, fieldrules, glossary, meanings, missing, people, shapes
 
 FREQUENCIES = (
     "Continual", "Daily", "Weekly", "Monthly", "Quarterly", "Annually", "As needed", "Not planned",
@@ -59,8 +61,9 @@ GEOMETRY_FAILED = "Geometry check failed."
 DOMAINS_UNREAD = "Some domain or subtype definitions could not be read."
 CODES_OMITTED = f"Code lists with more than {MAX_CODES} entries were left out."
 SHAPES_NOT_COMPARED = "Some fields could not be compared with the shapes on the map."
+RULES_NOT_CHECKED = "Some rules of the data could not be checked."
 NOTES = (STATISTICS_UNAVAILABLE, NUMERIC_SKIPPED, TEXT_SKIPPED, GEOMETRY_FAILED, DOMAINS_UNREAD, CODES_OMITTED,
-         SHAPES_NOT_COMPARED)
+         SHAPES_NOT_COMPARED, RULES_NOT_CHECKED)
 
 
 def forbids_copying(answers):
@@ -89,7 +92,9 @@ def non_english_script(value):
 # Inspect embedded values too. Do not limit the search to the first example
 # or to the part of a long string that fits in a dictionary cell.
 CREDENTIAL = re.compile(
-    r"""\b(?:bearer|basic)\s+\S+"""
+    # Only these words after Basic are prose. Any other word can be a login.
+    r"""\b(?:bearer\s+\S+|basic\s+(?!education/|(?:and|but|for|in|or|with|schools?|education|health|services?|needs|level|training|information|data"""
+    r"""|infrastructure|research|skills|maps?|plan|design|studies)\b(?!\s*\S*[:=]|[\w+/]))\S+)"""
     r"""|(?<![a-z0-9])(?:(?:access|refresh|id|auth|security|session)[_-]?)?token["']?\s*[:=]"""
     r"""|(?<![a-z0-9])(?:api[_-]?key|client[_-]?secret|secret|password|passwd|pwd|"""
     r"""signature|sig|key|authorization|credential|x-amz-credential)["']?\s*[:=]"""
@@ -112,9 +117,17 @@ _DIGIT_TRANSLATION = str.maketrans(
 
 # Coordinates, timestamps and GUIDs in text can hold the same count of digits as an identity number.
 # Do not excuse one that continues as a loose group of digits.
+_GUID = r"(?<![A-Za-z0-9])[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12}(?![A-Za-z0-9])"
 _MEASURE_OR_DATE = re.compile(
     r"(?<![\d.])(?:(?:0|[1-9]\d?|1[0-7]\d|180)\.\d{4,}|(?<!\+)[1-9]\d{4,6}\.\d+)(?!\.?\d)(?![\s-]+\d+(?![\d.]))"
-    r"|(?<![A-Za-z0-9])[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12}(?![A-Za-z0-9])"
+    r"|" + _GUID +
+    # The number of a permit or another document that ends in its year, such as BLD-010875-2026, and of a commercial register.
+    # Other letters can stand for an identity card, a telephone or a name, so they excuse nothing.
+    r"|(?<![\w+-])(?:BLD[A-Z]{0,2}|BP|PER|PRM|PMT|PERMIT|PLN|PLAN|LIC|CASE|DOC|ZON|INSP|INV|WO|PO)[-/](?!0?5)\d{3,7}[-/](?:19|20)\d\d(?![\w-])"
+    r"|(?<![\w+-])(?:CR|cr|RC|rc)[12]\d{9}(?!\w)"
+    # Web pages name themselves by the second, and OpenStreetMap numbers every object.
+    r"|(?<!\d)(?:19|20)\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])-(?:[01]\d|2[0-3])-[0-5]\d-[0-5]\d(?!\d)"
+    r"|(?<=openstreetmap\.org/)(?:node|way|relation)/\d+(?!\d)"
     r"|(?<!\d)(?:(?:19|20)\d\d([-.])(?:0[1-9]|1[0-2])\1(?:0[1-9]|[12]\d|3[01])"
     r"|(?:0[1-9]|[12]\d|3[01])([-.])(?:0[1-9]|1[0-2])\2(?:19|20)\d\d"
     r"|(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?=[T\s]\d\d:))"
@@ -138,8 +151,12 @@ _IBAN_START = re.compile(r"\b[A-Za-z]{2}[\s-]?\d{2}(?=[\s-]?[A-Za-z0-9])")
 
 def _contains_iban(value):
     """Require the country's length and a valid checksum so ordinary asset codes stay visible."""
+    # Remove the separators once, because a long text can hold thousands of starts.
+    plain, place, before = re.sub(r"[\s-]", "", value), 0, 0
     for match in _IBAN_START.finditer(value):
-        account = re.sub(r"[\s-]", "", value[match.start():]).upper()
+        place += len(re.sub(r"[\s-]", "", value[before:match.start()]))
+        before = match.start()
+        account = plain[place:place + 34].upper()
         account = account[:_IBAN_LENGTHS.get(account[:2], 0)]
         if len(account) != _IBAN_LENGTHS.get(account[:2]) or not re.fullmatch(r"[A-Z0-9]+", account):
             continue
@@ -173,7 +190,8 @@ def contains_private_number(value):
         value = unicodedata.normalize("NFKC", value).translate(_DIGIT_TRANSLATION)
     if _has_number(value) and _has_number(_MEASURE_OR_DATE.sub("|", value)):
         return True
-    return len(value) >= 15 and _contains_iban(value)
+    # One GUID in a hundred would pass the check of an account number.
+    return len(value) >= 15 and _contains_iban(re.sub(_GUID, "|", value))
 
 
 def looks_personal(value):
@@ -192,7 +210,7 @@ _PRIVATE_WORDS = frozenset({
     "employee", "patient", "username", "login", "creator", "editor", "password", "passwd", "passcode",
     "token", "credential", "iban", "passport", "iqama", "ssn", "owner", "individual", "applicant",
     "secret", "nid", "tel", "user", "addr", "birth", "surname", "fname", "lname", "nickname", "mob",
-    "whatsapp", "msisdn",
+    "whatsapp", "msisdn", "birthday", "birthdays", "householder",
 })
 _PRIVATE_LABELS = re.compile(
     r"(?:owner|person|full|family|first|last|given|employee|patient|applicant|customer|user|"
@@ -200,14 +218,19 @@ _PRIVATE_LABELS = re.compile(
     r"|national(?:identity|id)|identity(?:card|no|number)|dateofbirth|birthdate"
     r"|(?:mailing|home|street|postal|residential)address|email|mobile|phone|cell(?:no|number|num)"
     r"|(?:bank)?account(?:num|no|id)|(?:created|edited|modified|updated)(?:by|user)"
+    # French, Spanish, Portuguese, Italian, German and Dutch
+    r"|prenom(?!voie|rue)|nom(?:de)?famille|nom(?:de)?naissance|nom(?:de)?usage\d*$|apell?ido|sobrenome|cognome|vorname|nachname|familienname|geburtsname"
+    r"|voornaam|achternaam|roepnaam|courriel"
     r"|(?:rights|copyright)holder|apikey|clientsecret|(?:access|refresh|auth)token|password|passport|iqama|iban"
 )
 _ARABIC_LABELS = (
+    "\u0631\u0628\u0627\u0644\u0627\u0633\u0631", "\u0631\u0628\u0627\u0633\u0631",
     "\u0633\u062c\u0644\u0645\u062f\u0646\u064a", "\u0627\u0644\u0633\u062c\u0644\u0627\u0644\u0645\u062f\u0646\u064a",
     "\u062c\u0648\u0627\u0632", "\u0628\u0631\u064a\u062f", "\u0645\u064a\u0644\u0627\u062f",
     "\u0627\u0633\u0645\u0627\u0644\u0645\u0648\u0627\u0637\u0646", "\u0627\u0644\u0627\u0633\u0645\u0627\u0644\u0643\u0627\u0645\u0644",
+    "\u0627\u0644\u0627\u0633\u0645\u0627\u0644\u062b\u0644\u0627\u062b", "\u0627\u0644\u0627\u0633\u0645\u0627\u0644\u0631\u0628\u0627\u0639",
     "\u0627\u0633\u0645\u0627\u0644\u0634\u062e\u0635", "\u0627\u0633\u0645\u0627\u0644\u0645\u062a\u0642\u062f\u0645",
-    "\u0627\u0644\u0645\u0627\u0644\u0643", "\u0647\u0648\u064a\u0629",
+    "\u0627\u0644\u0645\u0627\u0644\u0643", "\u0647\u0648\u064a\u0629", "\u0647\u0648\u064a\u0647",
     "\u0627\u0642\u0627\u0645\u0629", "\u0627\u0644\u062d\u0633\u0627\u0628",
     "\u0639\u0646\u0648\u0627\u0646", "\u0627\u0644\u0645\u0648\u0638\u0641",
     "\u0627\u0644\u0645\u0631\u064a\u0636", "\u062c\u0648\u0627\u0644",
@@ -221,39 +244,48 @@ _ARABIC_LABELS = (
 # A role on its own usually holds a name. Beside a quantity or a category it does not.
 _ROLES = (
     "agent", "applicant", "author", "beneficiary", "caller", "citizen", "client", "contractor", "customer",
-    "doctor", "driver", "engineer", "father", "grantee", "grantor", "guardian", "holder", "inspector", "investor", "landlord",
-    "lessee", "manager", "mother", "person", "representative", "resident", "signatory", "spouse",
+    "doctor", "driver", "engineer", "enumerator", "father", "grantee", "grantor", "guardian", "holder", "inspector", "interviewer", "investor", "landlord",
+    "lessee", "manager", "mother", "person", "representative", "resident", "respondent", "signatory", "spouse",
     "supervisor", "surveyor", "taxpayer", "teacher", "tenant",
 )
 _ROLE = re.compile("(?:" + "|".join(_ROLES) + ")")
 _NAMED_ROLE = re.compile(
     "(?:" + "|".join(_ROLES) + "|cust|emp|first|middle|last|family|given|maiden|full)"
     "(?:full)?(?:names?|nm)"
+    # Without a word for a name, these can be counts, such as students.
+    "|(?:caretaker|child|donor|finder|geologist|guard|guide|imam|informant|muezzin|observer|occupant|principal|pupil|recorder|reporter|storekeeper|student|victim|visitor|volunteer|witness)s?(?:full)?(?:names?|nm)"
     "|(?:" + "|".join(_ROLES) + "|cust|emp|civil|national)(?:id|identifier|no|num|number)"
 )
 # Parcel tables shorten the owner's name: OWN_NAME, OWNERNME1, MAIL_NAME. It is a name anywhere in a label.
 _OWNER_NAME = re.compile(
-    r"(?:own(?:e?rs?)?\d?(?:full|first|frst|last|f|l|m)?|mail(?:ing)?|careof|(?:grantee|grantor|taxpayer)s?)(?:names?|nme|nam|nm)\d?"
+    r"(?:own(?:e?rs?)?\d?(?:full|first|frst|last|f|l|m)?|mail(?:ing)?(?:to)?|(?:in)?careof|(?:grantee|grantor|taxpayer)s?)(?:names?|nme|nam|nm)\d?"
 )
 # OWNADD1, MAILING_AD and own_last count only at the end of a label, because own_last_year describes no owner.
 _OWNER_PART = re.compile(
-    r"own(?:e?rs?)?(?:first|frst|last|street|(?:mail(?:ing)?)?add?(?:r|ress)?)\d?"
+    r"own(?:e?rs?)?(?:first|frst|last|(?:street|(?:mail(?:ing)?)?)add?(?:r|ress)?(?:ln|line)?|street)\d?|own[1-4]"
     r"|mail(?:ing)?(?:add?(?:r|ress)?|street|line)\d?"
     r"|careof(?:add?(?:r|ress)?|line)\d?"
     r"|(?:grantee|grantor|taxpayer)(?:\d|add?(?:r|ress)?\d?)?"
 )
-# These count only as the whole label: a home can own 1 car, a crew takes care of trees and taxpayers can be counted.
+# These count only as the whole label: a crew takes care of trees and taxpayers can be counted.
 _OWNER_LABEL = re.compile(r"own(?:e?rs?)?[1-4]|mail(?:ing)?[1-4]|(?:in)?careof\d?|(?:owner|grantee|grantor|taxpayer)s")
+# Households that own 1 car. UNIT_OWN_LAST is still the owner of the unit.
+_HOLDERS = frozenset("car cars hh hhld home homes house household households housing unit units veh vehicle vehicles".split())
 # A town that has its own name is a sentence about the town.
 _OWN_IN_SENTENCE = frozenset({"its", "their", "the", "to"})
 _ACTION_BY = re.compile(
-    r"(?:added|approved|assigned|authori[sz]ed|captured|checked|collected|completed|digiti[sz]ed|drawn|"
-    r"entered|inspected|issued|prepared|recorded|registered|reported|requested|reviewed|signed|submitted|"
+    r"(?:added|approved|assigned|auth|authori[sz]ed|captured|checked|collected|completed|digiti[sz]ed|drawn|"
+    r"entered|examined|inspected|iss|issued|logged|prepared|recorded|registered|reported|requested|reviewed|signed|submitted|"
     r"surveyed|uploaded|validated|verified)(?:by|to)(?:name|user|id)?"
 )
 _PERSON_NUMBER = re.compile(
     r"id(?:no|num|number)|tax(?:id|no|number)|plate(?:no|num|number)|(?:licen[cs]e|vehicle|car)plate"
     r"|driver(?:s)?licen[cs]e(?:no|num|number)?"
+)
+# A number, a mark or a relation that only a person has. These count as the whole label.
+_ONLY_A_PERSON = re.compile(
+    r"(?:military|soldier)(?:id|no|num|number)|badge(?:id|no|num|number)|blood(?:group|type)|(?:nextofkin|kinship|approver|storekeeper)(?:name)?"
+    r"|(?:(?:owner|inspector|applicant|receiver|recipient|client|customer|staff|manager|supervisor)s?)?signature(?:im(?:g|age))?"
 )
 _GROUPED = frozenset({
     "average", "avg", "category", "class", "count", "mean", "median", "per", "percent", "pct", "qty", "rate",
@@ -279,7 +311,24 @@ _ARABIC_ROLES = (
     "\u0627\u0644\u0645\u0646\u062f\u0648\u0628",  # representative
     "\u0627\u0644\u0645\u0642\u0627\u0648\u0644",  # contractor
     "\u0648\u0627\u062a\u0633\u0627\u0628",  # WhatsApp
+    "\u0627\u0633\u0645\u0627\u0644\u0628\u0627\u062d\u062b",  # name of the researcher
+    "\u0627\u0633\u0645\u0627\u0644\u062c\u0627\u0631",  # name of the neighbor
+    "\u0627\u0633\u0645\u0627\u0644\u0645\u0631\u0627\u0642\u0628",  # name of the observer
+    "\u0627\u0633\u0645\u0627\u0644\u0645\u0635\u0645\u0645",  # name of the designer
+    "\u0645\u062f\u062e\u0644\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a",  # data entry clerk
+    "\u0627\u0633\u0645\u0627\u0644\u062f\u0627\u0631\u0633",  # name of the person who studied the request
+    "\u0645\u0627\u0644\u064a\u0627\u0644\u0627\u0633\u062a\u0645\u0627\u0631",  # person who filled in the form
+    "\u0627\u0633\u0645\u0628\u0627\u062d\u062b",  # name of a researcher
+    "\u0627\u0633\u0645\u0627\u0644\u0632\u0648\u062c",  # name of the husband or wife
+    "\u0627\u0633\u0645\u0627\u0644\u0637\u0641\u0644",  # name of the child
+    "\u0627\u0633\u0645\u0627\u0644\u0646\u0627\u062e\u0628",  # name of the voter
+    "\u0627\u0633\u0645\u0627\u0644\u0644\u0627\u062c\u064a",  # name of the refugee
+    "\u0627\u0633\u0645\u0627\u0644\u0645\u062a\u0628\u0631\u0639",  # name of the donor
 )
+# The person responsible for something. With another ending the word describes an agency, or means responsibility.
+_ARABIC_RESPONSIBLE = re.compile("(?:\u0627\u0633\u0645)?(?:\u0627\u0644\u0634\u062e\u0635)?(?:\u0627\u0644)?\u0645\u0633[\u064a\u0648]\u0648\u0644(?!\u0629|\u064a)")
+# The name of a student, guest, worker, guard, widow, orphan, buyer, seller, violator, patient, teacher, volunteer, lawyer, relative, and so on.
+_ARABIC_NAMED = re.compile("\u0627\u0633\u0645(?:\u0627\u0644)?(?:\u0637\u0627\u0644\u0628|\u0637\u0627\u0644\u0628\u0629|\u0636\u064a\u0641|\u0639\u0627\u0645\u0644|\u062d\u0627\u0631\u0633|\u0627\u0631\u0645\u0644\u0629|\u064a\u062a\u064a\u0645|\u0645\u0634\u062a\u0631\u064a|\u0628\u0627\u064a\u0639|\u0628\u0627\u064a\u0639\u0629|\u0645\u062e\u0627\u0644\u0641|\u0645\u0631\u064a\u0636|\u0645\u0639\u0644\u0645\u0629|\u0645\u062f\u0631\u0633|\u0645\u062a\u0637\u0648\u0639|\u0645\u062d\u0627\u0645\u064a|\u0648\u0643\u064a\u0644|\u0642\u0631\u064a\u0628|\u0627\u0645|\u0627\u0628|\u0648\u0627\u0644\u062f|\u0648\u0627\u0644\u062f\u0629|\u0627\u0628\u0646|\u0627\u0628\u0646\u0629|\u0632\u0648\u062c|\u0632\u0648\u062c\u0629|\u0637\u0641\u0644|\u0646\u0627\u062e\u0628|\u0645\u0631\u0627\u0641\u0642|\u0648\u0631\u064a\u062b|\u0643\u0641\u064a\u0644|\u0645\u062f\u064a\u0646|\u062d\u0627\u062c|\u0645\u0639\u062a\u0645\u0631|\u0633\u062c\u064a\u0646|\u0646\u0627\u0632\u062d|\u0645\u0633\u0627\u0641\u0631|\u0633\u0627\u064a\u062d|\u0645\u0648\u062c\u0631|\u0645\u0624\u062c\u0631)(?:$|\u0627\u0644|\u0628\u0627\u0644|\u0643\u0627\u0645\u0644|\u0639\u0631\u0628\u064a|\u0627\u0646\u062c\u0644\u064a\u0632\u064a|\u0627\u0646\u0643\u0644\u064a\u0632\u064a|[0-9])")
 _ARABIC_GROUPED = (
     "\u0639\u062f\u062f", "\u0646\u0648\u0639", "\u062d\u0627\u0644\u0629", "\u0641\u064a\u0629",
     "\u0646\u0633\u0628\u0629", "\u0627\u062c\u0645\u0627\u0644\u064a",
@@ -287,10 +336,12 @@ _ARABIC_GROUPED = (
 
 
 # A category or count of owners or addresses is public. Its values are still screened.
-_SUMMARY = re.compile(r"types?|counts?|class|category|status|total")
+_SUMMARY = re.compile(r"types?|counts?|cnt|class|category|status|total")
 _SUMMARY_LABEL = re.compile(
     r"(?:owner|own|address|addr|user|phone|contact|customer)(?:types?|count|class|category|status|total)"
     r"|ownerocc(?:upied)?|owner(?:or[a-z]+)?agency")
+# Statistics about births, not about one person.
+_BIRTHS = re.compile(r"^(?:live)?birth(?:order|rate)s?$")
 _PLACE_WORDS = frozenset({"road", "street", "highway", "route", "place", "city", "park", "river", "district"})
 # Large whole numbers under these labels are quantities or row numbers, not telephone numbers.
 _QUANTITY_WORDS = frozenset({
@@ -299,12 +350,18 @@ _QUANTITY_WORDS = frozenset({
 })
 
 
+# The postal code or the town of an address leads to no house.
+_ADDRESS_PARTS = frozenset({"postcode", "postal", "code", "zip", "zipcode", "city", "country", "state", "county", "province", "region"})
+
+
 def _summarises(words, compact):
+    if len(words) > 1 and words[0] in ("addr", "address") and _ADDRESS_PARTS.issuperset(words[1:]) and words[1:] not in (["code"], ["postal"]):
+        return True
     return bool(len(words) > 1 and _SUMMARY.fullmatch(words[-1]) or _SUMMARY_LABEL.fullmatch(compact))
 
 
 def _label_words(label):
-    label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", label or "")
+    label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", meanings.arabic.one_form(label or ""))
     words = re.findall(r"[^\W_]+", unicodedata.normalize("NFKD", label.casefold()))
     return words, "".join(words).replace("\u0640", "")
 
@@ -314,13 +371,16 @@ def _describes_person(words, compact):
     if not compact.isascii():
         text = compact.replace("\u0647", "\u0629")
         return (not any(part in text for part in _ARABIC_GROUPED)
-                and any(part in compact or part in text for part in _ARABIC_ROLES))
+                and (any(part in compact or part in text for part in _ARABIC_ROLES) or bool(_ARABIC_RESPONSIBLE.match(text) or _ARABIC_NAMED.match(text))))
     if _GROUPED.intersection(words):
         return False
+    if len(words) == 2 and words[0] == "own" and words[1] in _LANGUAGE_SUFFIX:
+        # Beside own_ar, own_en is the name of the owner in English.
+        return True
     while len(words) > 1 and words[-1] in _LANGUAGE_SUFFIX:
         words = words[:-1]
     sentence = "own" in words and _OWN_IN_SENTENCE.intersection(words)
-    if not sentence and (_OWNER_LABEL.fullmatch("".join(words)) or any(
+    if not sentence and not (len(words) > 2 and words[-3] in _HOLDERS and words[-2] == "own" and words[-1] in ("1", "2", "3", "4")) and (_OWNER_LABEL.fullmatch("".join(words)) or any(
             _OWNER_PART.fullmatch("".join(words[-size:])) for size in range(1, 5))):
         return True
     while len(words) > 1 and (words[-1].isdigit() or words[-1] in _LANGUAGE_SUFFIX):
@@ -338,8 +398,17 @@ def _describes_person(words, compact):
 def personal_name(name, alias=""):
     labels = [_label_words(label) for label in (name, alias)]
     names_a_place = any("name" in words and _PLACE_WORDS.intersection(words) for words, _ in labels)
-    for words, compact in labels:
+    for label, (words, compact) in zip((name, alias), labels):
+        if _ONLY_A_PERSON.fullmatch(compact):
+            return True
         if not compact or _summarises(words, compact) or (compact == "fullname" and names_a_place):
+            continue
+        known = people.read(label or "")
+        if known:
+            return True
+        if known is False:
+            continue
+        if _BIRTHS.search(compact):
             continue
         if _PRIVATE_WORDS.intersection(words) or _PRIVATE_LABELS.search(compact):
             return True
@@ -358,6 +427,30 @@ _IDENTITY_LABEL = re.compile(
     r"|\u0627\u0644\u0645\u064a\u0644\u0627\u062f|\u0627\u0644\u0633\u062c\u0644\u0627\u0644\u0645\u062f\u0646\u064a).*"
 )
 _BARE_NAME = re.compile(r"(?:ar|en)?(?:name|nm)(?:ar|en|arabic|english)?|(?:\u0627\u0644)?\u0627\u0633\u0645")
+
+
+# A general word for a name, by the word beside it that shows that people are meant.
+_PERSON_PAIRS = {"prenom": "nom", "prenoms": "nom", "vorname": "name", "nachname": "name", "voornaam": "naam", "achternaam": "naam",
+                 "apellido": "nombre", "apellidos": "nombre", "cognome": "nome", "sobrenome": "nome", "apelido": "nome"}
+
+
+def _name_parts(label):
+    """Split a label into its words without accents, and without the numbers at the end."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", label or "") if not unicodedata.combining(c))
+    words = _label_words(plain)[0]
+    while words and words[-1].isdigit():
+        words = words[:-1]
+    return [word.rstrip("0123456789") or word for word in words]
+
+
+def _pair_names(columns):
+    """Hide nom beside prenom and nombre beside apellidos, when both labels begin alike."""
+    labels = [(column, _name_parts(label)) for column in columns for label in {column.header["name"], column.header["alias"]}]
+    people = {(tuple(words[:place]), _PERSON_PAIRS[word]) for _, words in labels
+              for place, word in enumerate(words) if word in _PERSON_PAIRS}
+    for column, words in labels:
+        if words and any((tuple(words[:-1]), general) in people for general in (words[-1], words[-1].removesuffix("s"))):
+            column.private = True
 
 
 def _label_matches(pattern, *labels):
@@ -380,6 +473,10 @@ def _sensitive_value(value):
             and bool(_PERSON_IN_TEXT.search(value)))
 
 
+def _only_digits(value):
+    return not isinstance(value, str) or value.isascii() and value.isdigit()
+
+
 def _utc(value):
     if not isinstance(value, datetime):
         return datetime.combine(value, time.min)
@@ -395,18 +492,23 @@ def _sort_key(pair):
 
 # A field is a key only when its name says that it identifies something.
 _KEY_NAME = re.compile(
-    r"(?:id|code|key|number|identifier|codigo|insee|siren|siret|quadkey)$|^(?:id|cod|code|codigo)_"
+    r"(?:id|code|key|number|identifier|identifiant|codigo|insee|siren|siret|quadkey)$|^(?:id|cod|code|codigo)_"
     r"|(?:^|_)(?:no|num|nbr|guid|uuid|fips|apn|bin|bbl|ref)$")
 # ArcGIS tools add names such as ORIG_FID, TARGET_FID and FID_Regions.
 _ROW_NUMBER = re.compile(
-    r"(?:(?:in|input|join|near|orig|source|src|target)_?)?(?:objectid|fid|oid)(?:_\d+)?|globalid(?:_\d+)?|fid_.+")
+    r"(?:(?:in|input|join|near|orig|source|src|target)_?)?(?:objectid|fid|oid)(?:_\d+)*|globalid(?:_\d+)?|fid_.+")
 # Raster tools count their points, lines and zones beside these fields.
 _RASTER_NUMBERS = (
     (("pointid", "arcid"), {"grid_code"}), (("pointid", "arcid"), {"gridcode"}), (("zone_code",), {"count", "area"}))
 # These describe, order or point elsewhere, so being unique in a small table says little.
 _NOT_KEY = re.compile(
-    r"source|srcid|wikidata|zip|postal|postcode|phone|fax|colou?r|year|quantity|rank|order|version|country|parent|next"
+    r"source|srcid|wikidata|zip|postal|postcode|phone|fax|colou?r|year|quantity|rank|version|country|parent|next"
+    # A work order has a number of its own, and a display order does not.
+    r"|" + "".join(f"(?<!{kind})(?<!{kind}_)" for kind in ("change", "job", "maintenance", "purchase", "repair", "work")) + "order"
     r"|previous|status|type|house|floor|street|paid|void|grid$|valid$")
+# A publisher keeps the row number of the source, as in stat_objid, and one decision can cover many records.
+# These can still refer to another table.
+_NEVER_KEY = re.compile(r"(?:^|_)(?:obj(?:ect)?id(?:_\d+)?|(?:dec|decision|decree|resolution|ruling)_?(?:id|no|num|nbr|number|code|ref))$")
 _DECIMAL_KEY = re.compile(r"(.*?)([\W_]*)(?:id|identifier|code|key|pcode|fips)")
 _DECIMAL_FORMS = re.compile(r"(?:id|code|codigo)_.+|(?!.*curve).+[\W_](?:no|nbr|ref)")
 _DECIMAL_COUNT = re.compile(r"[\W_](?:no|nbr|ref)$|^(?:id|code|codigo)_", re.IGNORECASE)
@@ -475,6 +577,106 @@ def _about_once(rows, filled, different):
     return rows <= 2 * filled and filled - different <= _spare(different)
 
 
+# These names can also mean an age, a house number or an insurance, so many different values must confirm them.
+_LIKELY_KEY = re.compile(
+    # Only words that no count shares, so num_parcels, visits_nr and idosos are none of them.
+    r"id(?:arbre|base|commune|dossier|obje[ck]?t|parcela|parcelle|site|station|troncon|unite|zone)|(?:.*_)?[a-z]*nummer|nr"
+    r"|(?:.*_)?(?:akten|anlagen|antrags|baum|bezirks|boom|dossier|flur(?:st(?:ue|u|\u00fc)?(?:ck)?s?)?|gebiets|gemeinde|grundst(?:ue|u|\u00fc)cks"
+    r"|inventar|kataster|lfd|obje[ck]t|perceel|proje[ck]t|schl(?:ue|u|\u00fc)ssel)_?nr"
+    r"|num(?:ero)?_(?:acte|arbre|dossier|expediente|inventaire|inventario|orden|ordre|ouvrage|parcela|parcelle|permis|registro|serie)"
+    r"|(?:code?_)?(?:ins|nis|ags|istat)|ars")
+_NOT_LIKELY = re.compile(r"haus|huis|geb(?:ae|a|\u00e4)?ude|telefon|handy|mobil|konto|plz|post|rue|voie|calle|dossard|plan|block"
+    # total_nr and einwohner_nr count something.
+    r"|total|count|anzahl|visit|besuch|zuschau|einwohn|^(?:number|numero|nombre)_(?:of|de|des|du)_|people|staff|population"
+    r"|photo|image|picture|file|attachment|thumb|coord|location|lat_|easting|northing|depth|height|speed|budget|chainage|reading|result|amt|wert|width|week|foto|scan|handle|login")
+# A count can end in number too, as in VehiclesNo or the alias Vehicles No., so a whole number needs a clearer word.
+_CLEAR_KEY = re.compile(r"(?:^|_)(?:id|identifier|identifiant)$")
+_WORD_KEY = re.compile(r"(?:^|_)(?:id|code|key|no|num|nbr|number|identifier|identifiant|codigo|guid|uuid|ref)$")
+_MANY = 100
+_CODE_SHAPE = str.maketrans({**dict.fromkeys("0123456789", "9"), **dict.fromkeys("abcdefghijklmnopqrstuvwxyz", "a"),
+                             **dict.fromkeys("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "A")})
+# SAR1000.50, N24.0037, v1.001 and Jan-01-2024 begin like a code.
+_AMOUNT_OR_DATE = re.compile(r"[a-z]{1,4}[_-]?\d+(?:\.\d+)+|(?:aed|bhd|egp|eur|gbp|jod|kwd|omr|qar|sar|usd)\d+|.*\.[a-z]{3,4}|w\d\d-\d{4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[_.-]?\d.*", re.IGNORECASE)
+_NETWORK_NUMBER = re.compile(r"[a-z]{2}[0-9]{6,12}")
+_POSTAL = re.compile(r"\d{5}-?\d{4}")
+# OpenStreetMap numbers have as many digits as identity and telephone numbers.
+_OSM_NAME = re.compile(r"(?:^|_)osm_?(?:way_|node_)?id$", re.IGNORECASE)
+_OSM_NUMBER = re.compile(r"(?:(?:node|way|relation|[nwr])/?)?[1-9]\d*")
+
+
+def _codes_alike(values):
+    """Say whether nearly all values are codes of at most three forms."""
+    if sum(map(bool, map(re.compile(_GUID).fullmatch, itertools.islice(values, 20)))) > 10:
+        return sum(map(bool, map(re.compile(_GUID).fullmatch, values))) >= 0.95 * len(values)
+    # Judge each form once, by one value, because a large table has as many codes as records.
+    counts, examples = Counter(), {}
+    for value in values:
+        form = value.translate(_CODE_SHAPE)
+        counts[form] += 1
+        examples[form] = max(value, examples.get(form, value))
+    return sum(count for form, count in counts.most_common(3) if _code_shape(examples[form])) >= 0.95 * len(values)
+
+
+def _code_shape(value):
+    """Return the form of a code such as BRO-094, or nothing for a date, a word and a plain number."""
+    if not isinstance(value, str) or len(value) > 40 or not re.fullmatch(r"[A-Za-z0-9]+(?:[_.-][A-Za-z0-9]+)*", value):
+        return ""
+    if re.fullmatch(_GUID, value):
+        return "guid"
+    if _AMOUNT_OR_DATE.fullmatch(value):
+        return ""
+    shape = value.translate(_CODE_SHAPE)
+    digits = shape.count("9")
+    # A code starts with letters. A time or a size, such as 12h30 or 200mm, starts with digits.
+    return shape if digits >= 2 and digits < len(shape) and shape[0] in "Aa" else ""
+
+
+# An order for work, operation, maintenance, repair, a purchase, a sale, a change, supply, payment, delivery, transport,
+# production or installation has one record each.
+_BUSINESS_ORDER = frozenset("Eml t$gyl SyAnh ASlAH $rA' byE tgyyr twryd dfE Srf tslym nql AntAj trkyb".split())
+
+
+# The number of one place, as in districtno. Treeno can count the trees, and the number of a building can start again in each street.
+_FEATURE_NUMBER = re.compile(
+    r"(area|block|city|community|county|district|governorate|land|municipality|neighbou?rhood|parcel|plot|province|region|road|route|sector|site"
+    r"|station|subdistrict|village|ward|zone)_?no", re.I)
+_STREET_CODE = re.compile(r"(street)_?(?:code|id)", re.I)
+# A number of ten digits can look like the number of a person. Under these names it is the number of a record.
+_EVENT_NUMBER = re.compile(r"(?:earthquake|eruption|landslide|quake|tsunami)_?(?:code|id|no|number)", re.I)
+_RECORD_NUMBER = re.compile(r"(?:(?:record|unique|%s)_?(?:code|id|no|number))" % "|".join(sorted(exposure.FEATURES | exposure.PLACES)), re.I)
+
+
+def _numbers_a_place(name, alias):
+    """Say whether districtno numbers the districts. An alias such as Age or No. of trees says something else."""
+    found = _FEATURE_NUMBER.fullmatch(name) or _STREET_CODE.fullmatch(name)
+    label = meanings.arabic.Label(alias).meaning() or "" if meanings.arabic.is_arabic(alias or "") else alias
+    return bool(found) and (not alias or label.casefold() == name.casefold() or bool(
+        re.fullmatch(found[1] + r"[\W_]*(?:no\.?|number|num|code|id)", label.strip(), re.I)))
+
+
+def _of_decision(label):
+    """Say whether an Arabic label names the number of a decision, an order or a decree, which can cover many records."""
+    words = people.words(label)[1:3]
+    return bool({"qrAr", "Amr", "mrswm"} & set(words[:1])) and not (words[0] == "Amr" and _BUSINESS_ORDER.intersection(words[1:]))
+
+
+def _could_be_key(name, alias, kind):
+    """Say whether a label, also an Arabic one or an alias, suggests a key that the field name alone does not show."""
+    if kind not in ("String", "SmallInteger", "Integer", "BigInteger"):
+        return False
+    labels = []
+    for label in (name, alias or ""):
+        found = people.words(label)
+        # Arabic has one word for the number of a thing and another one for how many there are.
+        clear = bool(found) and found[0] in ("mErf", "rqm", "rmz", "kwd")
+        words = "_".join(_name_parts(meanings.arabic.Label(label).words() if found else label))
+        named = clear if found else label == name and _numbers_a_place(name, alias) or bool(
+            _LIKELY_KEY.fullmatch(words) or (_CLEAR_KEY if kind != "String" else _KEY_NAME if label == name else _WORD_KEY).search(words))
+        labels.append((words, named))
+    return (any(named for _, named in labels)
+            and not any(_NOT_KEY.search(words) and not _numbers_a_place(name, alias) or _NOT_LIKELY.search(words) or _ROW_NUMBER.fullmatch(words) for words, _ in labels))
+
+
 def _can_be_key(name, kind, table):
     """Text and numbers can identify a record. The scan rejects a field as soon as it holds a fraction."""
     if kind not in ("String", "SmallInteger", "Integer", "BigInteger", "Single", "Double", "GUID"):
@@ -497,11 +699,19 @@ def _can_be_key(name, kind, table):
         _KEY_NAME.search(name) and not _ROW_NUMBER.fullmatch(name) and not _NOT_KEY.search(name))
 
 
+_WEB = ("http://", "https://", "www.", "HTTP://", "HTTPS://", "WWW.")
+
+
 class _Column:
     """Keep at most a small histogram, two extrema and a few counters per column."""
 
-    def __init__(self, name, alias, kind, domain, sensitive=False):
+    def __init__(self, name, alias, kind, domain, sensitive=False, listed=None):
         self.domain = domain or {}
+        # The codes that a record can use, or nothing when a subtype allows other values. The labels above can hold more.
+        self.listed = checks.spellings(listed, kind) if listed else None
+        self.families = set(map(checks.family, listed or ()))
+        # Records with a code that is not listed, once the histogram is full.
+        self.unlisted = 0
         bad_alias = looks_personal(alias)
         self.private = bool(sensitive or bad_alias or personal_name(name, alias) or
                             any(_sensitive_value(v) for v in self.domain.values()))
@@ -519,16 +729,36 @@ class _Column:
         self.temporal = kind in _CALENDAR or kind == "TimeOnly"
         self.coordinate = fieldrules.coordinate(name) if self.numeric else ""
         # A declared code has a label that explains it, so it is never a marker.
-        self.candidates = (missing.CANDIDATES | {0} if self.coordinate else missing.CANDIDATES) - self.domain.keys()
+        self.candidates = (missing.CANDIDATES | {0} if self.coordinate else missing.CANDIDATES) - checks.spellings(self.domain, kind)
         self.marked = {}
         self.missing = {}
-        self.minus = self.capitals = False
+        self.minus = self.plus = self.capitals = False
         # General names such as id mean something else in every table.
         self.links = name.casefold() not in _GENERAL_NAMES
+        # How many texts are web addresses and how many are not, once the histogram is full and until the others clearly win.
+        self.web = 0 if kind == "String" else None
+        self.other = 0
         # The different values of a possible key or link, and whether one repeated.
         self.seen = None
         self.repeated = 0
         self.large = False
+        # Codes of one form that never repeat identify the records also under a name that says nothing.
+        self.by_form = False
+        self.trial = self.misses = 0
+        # What the numbers of this column look like when its name explains them.
+        self.explained = (_OSM_NUMBER if _OSM_NAME.search(name) else _POSTAL if {"postal", "postcode", "zip", "zipcode"}.intersection(
+            _label_words(name)[0]) else None) if kind == "String" else None
+        self.quantity = self.quantity or self.numeric and bool(_OSM_NAME.search(name))
+        # A likely key is dropped at the first repeated value and never compared with another table.
+        self.likely = False
+        # Only whether this row number repeats matters, so it never becomes a key.
+        self.counts_rows = (self.numeric or kind == "String" and fieldrules.is_copied_number(name)) and bool(_ROW_NUMBER.fullmatch(name.rpartition(".")[2].casefold()))
+        bare = name.rpartition(".")[2]
+        self.about_event = bool(_EVENT_NUMBER.fullmatch(bare))
+        self.about_record = self.about_event or bool(_RECORD_NUMBER.fullmatch(bare))
+        # How many values look like the number of a person, once one does.
+        self.lookalikes = self.markers = 0
+        self.never_key = any(_of_decision(label) or _NEVER_KEY.search("_".join(_label_words(label)[0])) for label in (name, alias or ""))
 
     def accept(self, value):
         if value is None:
@@ -549,12 +779,26 @@ class _Column:
 
         self.filled += 1
         if self.private:
+            if self.seen is not None:
+                # Only whether each record has its own value leaves this scan. A marker such as N/A is no value.
+                if value in self.seen or value in self.candidates or len(self.seen) >= _MAX_KEYS:
+                    self.seen = None
+                else:
+                    self.seen.add(value)
             return
+        if self.trial:
+            # Look at the first few values only, so that a column of names costs nothing.
+            self.trial -= 1
+            self.misses += not _code_shape(value)
+            if self.misses > 2:
+                self.trial, self.seen = 0, None
         if self.seen is not None:
             if value in self.seen:
                 if value not in self.candidates:
                     self.repeated += 1
-                    if self.repeated > _MAX_REPEATED and not self.links:
+                    if self.likely:
+                        self.seen = None
+                    elif self.repeated > _MAX_REPEATED and not self.links:
                         # A short list of codes is no table that is too large to compare.
                         self.large = len(self.seen) >= _MAX_REPEATED
                         self.seen = None
@@ -567,6 +811,15 @@ class _Column:
                 self.large = self.repeated <= _spare(_MAX_KEYS)
             else:
                 self.seen.add(value)
+        if self.lookalikes:
+            # No value of this column is kept any more.
+            if value in self.candidates:
+                self.markers += 1
+            elif contains_private_number(value) if _only_digits(value) else _sensitive_value(value):
+                self.lookalikes += 1
+                # An address or an account is never the number of a record.
+                self.private = not _only_digits(value)
+            return
         counts = self.histogram
         if counts is not None and value in counts:
             # Only previously screened values enter the histogram.
@@ -581,17 +834,26 @@ class _Column:
         if kind is int or kind is float:
             private = value >= _MIN_PRIVATE_NUMBER and not self.quantity and contains_private_number(value)
         else:
-            private = not self.quantity and _sensitive_value(value)
+            private = not self.quantity and _sensitive_value(value) and not (self.explained and self.explained.fullmatch(value))
+        if private and self.about_record and not self.listed and _only_digits(value):
+            self.lookalikes = 1
+            self.markers = sum(self.marked.values())
+            self.marked = {}
+            self.histogram = self.low = self.high = None
+            return
         if private:
             self.private = True
             self.histogram = self.low = self.high = None
             return
         if isinstance(value, str):
+            if counts is None and self.web is not None:
+                self._count_link(value, 1)
             length = len(value)
             if length > self.longest:
                 self.longest = length
-            if value[0] == "-" and value[1:2].isdigit():
-                self.minus = True
+            if value[0] in "+-":
+                self.minus = self.minus or value[0] == "-" and value[1:2].isdigit()
+                self.plus = self.plus or value[0] == "+"
             elif length <= 5 and not self.capitals:
                 self.capitals = value.isalpha() and value.isupper()
         if self.numeric or self.temporal:
@@ -605,6 +867,33 @@ class _Column:
             else:
                 # Stop counting distinct values, never stop screening new ones.
                 self.histogram = None
+                self._count_links(counts)
+                self._count_unlisted({**counts, value: 1})
+                if self.web is not None:
+                    self._count_link(value, 1)
+        elif self.listed is not None and value not in self.listed:
+            self._count_unlisted({value: 1})
+
+    def _count_unlisted(self, counts):
+        for value, count in counts.items():
+            if self.listed is not None and value not in self.listed:
+                self.unlisted += count
+                if checks.family(value) not in self.families:
+                    # A date and a moment, or a number and text, cannot be compared.
+                    self.listed = None
+
+    def _count_link(self, value, count):
+        if isinstance(value, str) and value.startswith(_WEB):
+            self.web += count
+        else:
+            self.other += count
+            if self.other > 20 and self.other > self.web:
+                self.web = None
+
+    def _count_links(self, counts):
+        for value, count in counts.items():
+            if self.web is not None:
+                self._count_link(value, count)
 
     def _codes(self):
         """Pair every declared code with its label and count, then add stored values that have no label."""
@@ -621,6 +910,10 @@ class _Column:
         totals = {}
         for value, count in self.marked.items():
             totals[missing.canonical(value)] = totals.get(missing.canonical(value), 0) + count
+        if self.plus:
+            # Beside a plus, a minus is a value.
+            totals.pop("-", None)
+            totals.pop("--", None)
         words = _label_words(self.header["name"])[0] + _label_words(self.header["alias"])[0]
         money = bool(_MONEY_WORDS.intersection(words))
         empty = self.filled == sum(self.marked.values())
@@ -645,21 +938,50 @@ class _Column:
                 self.repeated += count - 1
                 if self.histogram is not None:
                     self.histogram[value] += count - 1
+                elif count > 1:
+                    self._count_unlisted({value: count - 1})
         self.seen = seen
 
     def finish(self, rows):
+        if self.lookalikes and not self.about_event and 2 * self.lookalikes > self.filled - self.markers:
+            # Most of them look like one, so the name is not enough.
+            self.private = True
         field = dict(self.header, rows=rows, filled=self.filled, personal=self.private)
         if self.private:
+            # A marker such as N/A was counted apart before the column turned out to be personal.
+            if self.seen is not None and not (self.repeated or self.marked or self.markers or self.by_form or self.never_key) and self.filled == rows > 1:
+                field["_possible" if self.likely and rows < _MANY else "_hidden_key"] = True
+            self.seen = None
+            return field
+        if self.lookalikes:
+            field.update(distinct=len(self.seen) if self.seen is not None and len(self.seen) <= _MAX_DISTINCT else None, values_withheld=True, _lookalike=True)
+            if self.seen is not None and not (self.repeated or self.markers or self.never_key) and self.filled == rows > 1:
+                field["_possible" if self.likely and rows < _MANY else "key"] = True
+            self.seen = None
             return field
         filled = self.filled - sum(self.missing.values())
+        if self.counts_rows:
+            # Nothing is known of a column with more values than the scan can compare.
+            field["_each"] = self.filled == rows and not self.missing and (self.numeric or all(map(_only_digits, self.seen or ()))) and (
+                None if self.large else self.seen is not None and not self.repeated)
+            self.seen = None
         if self.large and rows <= 2 * filled:
             field["_large"] = True
+        if self.likely:
+            if self.seen is not None and self.filled == rows and not self.repeated and not self.missing:
+                if rows >= _MANY and (_codes_alike(self.seen) if self.by_form else
+                                      not any(isinstance(value, str) and " " in value.strip() for value in self.seen)):
+                    field["key"] = field["_likely"] = not self.never_key
+                elif rows > 1 and (not self.by_form or _codes_alike(self.seen)):
+                    # Too few records to call it a key, but enough to doubt that the layer has none.
+                    field["_possible"] = True
+            self.seen = None
         if self.seen is not None:
             # units_no or code_total stored as a decimal can be a count, so it can refer to a table but not identify a record.
             count = self.header["type"] in ("Single", "Double") and _DECIMAL_COUNT.search(self.header["name"])
             if self.filled == rows > 1 and not self.repeated and not self.missing:
                 field["_unique"] = True
-                if not count:
+                if not count and not self.never_key:
                     field["key"] = True
             self.seen.difference_update(
                 [value for value in self.marked if missing.canonical(value) in self.missing])
@@ -674,12 +996,21 @@ class _Column:
         field["distinct"] = None if counts is None else len(counts)
         if self.longest:
             field["longest"] = self.longest
+        if counts:
+            self._count_links(counts)
+        if self.web and self.web >= 9 * self.other:
+            # Used for the meaning, then discarded.
+            field["_web"] = True
         if self.low is not None:
             field["range"] = [self.low, self.high]
         if self.missing:
             field["missing"] = [{"value": value, "count": count}
                                 for value, count in sorted(self.missing.items(), key=_sort_key)]
         if self.domain:
+            self._count_unlisted(counts or {})
+            if self.unlisted and self.listed is not None:
+                # Shown as a warning, then discarded.
+                field["_unlisted"] = self.unlisted
             codes = self._codes()
             if len(codes) > MAX_CODES:
                 field["codes_omitted"] = len(codes)
@@ -706,7 +1037,9 @@ _CELL_STYLE = ' style="padding:6px 16px 6px 0;border-bottom:1px solid #d9d9d9" v
 _ORIGINS = {
     "author": "were written by the author", "shared defaults": "come from the shared defaults",
     "other map": "come from another map", "data source": "come from the field aliases",
-    "name rule": "were suggested from the field names", meanings.READABLE: "were suggested from the field names"}
+    fieldrules.SOURCE: "come from the metadata of the source",
+    "name rule": "were suggested from the field names", context.VALUES: "were suggested from the names and values",
+    meanings.READABLE: "were suggested from the field names"}
 _NAMING_WORDS = frozenset("code fid id objectid oid postcode zip zipcode".split())
 _CODE_ENDS = frozenset("""apn bbl bin category cd class code fid fips geoid guid id ids identifier insee key nbr no num
     number priority quadkey rank ref siren siret status subtype type uuid weekday zoom""".split())
@@ -748,9 +1081,19 @@ def profile(fields, rows):
         name = column.header["name"]
         if _can_be_key(name, column.header["type"], table):
             column.seen = set()
+        elif _could_be_key(name, column.header["alias"], column.header["type"]):
+            column.seen, column.likely = set(), True
+        elif column.counts_rows:
+            column.seen, column.likely = set(), True
+        elif column.header["type"] == "String" and not column.private and not any(
+                _NOT_KEY.search(label.casefold()) or _NOT_LIKELY.search(label.casefold()) or _MONEY_WORDS.intersection(_label_words(label)[0]) for label in (name, column.header["alias"])):
+            column.seen, column.likely, column.by_form, column.trial = set(), True, True, 10
         if column.numeric and table.documented_key(name):
             # A documented record number can look like an identity number.
             column.quantity = True
+        elif column.header["type"] == "String" and name.casefold() == "id" and table.documented_key(name):
+            # The network of an earthquake and its number, such as pr2024001001, can look like one too.
+            column.explained = _NETWORK_NUMBER
     # ArcPy returns tuples. Bind the schema once and ignore any trailing
     # cursor tokens without allocating an attribute slice for each row.
     consumers = tuple((i, column.accept) for i, column in enumerate(columns))
@@ -763,6 +1106,11 @@ def profile(fields, rows):
         for column in columns:
             if _label_matches(_BARE_NAME, column.header["name"], column.header["alias"]):
                 column.private = True
+    if any(people.about_school(label) for c in columns for label in (c.header["name"], c.header["alias"])):
+        for column in columns:
+            if people.may_teach(column.header["name"]) or people.may_teach(column.header["alias"]):
+                column.private = True
+    _pair_names(columns)
     _settle_markers(columns)
     return [column.finish(total) for column in columns]
 
@@ -819,14 +1167,123 @@ def visible_subtypes(layer):
                                  for item in subtypes["items"]])
 
 
+# The English half of a label in two languages: "... (Food Manufacturing)", or two halves with a slash or a line between them.
+_ENGLISH_HALF = re.compile(r"[^A-Za-z]*\(([A-Za-z][^()]*)\)\W*|[^A-Za-z]*[^\W\dA-Za-z]\s*[/|\-\u2013\u2014]\s*([A-Za-z][^()/|]*)|([A-Za-z][^()/|]*?)\s*[/|\-\u2013\u2014]\s*[^\W\dA-Za-z][^A-Za-z]*")
+
+
+def _english_half(label):
+    """Return the English half of a label that holds the same text in two languages."""
+    found = _ENGLISH_HALF.fullmatch(label)
+    text = " ".join(next(filter(None, found.groups())).split()) if found else ""
+    other = sum(character.isalpha() for character in label) - len(re.sub(r"[^A-Za-z]", "", text))
+    # A unit, a code or a note such as Other is no translation.
+    if not re.search(r"[A-Za-z]{4}", text) or len(text) * 2 < other or non_english_script(text) or not fieldrules._beside_unit(text) or (
+            re.fullmatch(r"(?i)other|total|optional|required|if any|yes|none|arabic|english|litres?|liters?|tons?|tonnes|kilograms|hours|minutes|seconds|days|inches|percent(?:age)?|date|text|number", text) or not context.reads_as_english(text)):
+        return ""
+    return text
+
+
+_LETTERS_APART = re.compile(r"(?:[A-Za-z] ){4,}[A-Za-z]")
+
+
 def alias_meaning(name, alias):
     label = (alias or "").strip()
-    if label.casefold() == name.casefold() or non_english_script(label) or looks_personal(label):
+    if _LETTERS_APART.fullmatch(label):
+        # N u m b e r O f S t o v e
+        label = label.replace(" ", "")
+        if re.sub(r"[\W_]", "", name).casefold().startswith(label.casefold()):
+            # The name says as much or more.
+            return ""
+        label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", label)
+        label = label[0].upper() + re.sub(r"\b[A-Z](?=[a-z])", lambda found: found[0].lower(), label[1:])
+    if non_english_script(label):
+        half = _english_half(label)
+        # Agency (Ministry of Health) names an example. A translation shares a word with the reading of the other half or with the name.
+        other = meanings.arabic.Label(re.sub(r"[A-Za-z()|]", " ", label).strip(" /-\u2013\u2014")).meaning() if half else ""
+        known = {word for text in (other, name) for word in _label_words(text)[0]}
+        unclear = not other and not context.reads_as_english(" ".join(_label_words(re.sub(r"[_\d]+", " ", name))[0]))
+        if half and (unclear or any(word.rstrip("s") in {entry.rstrip("s") for entry in known} for word in _label_words(half)[0])):
+            label = half
+    if label.casefold() == name.casefold() or non_english_script(label) or looks_personal(label) or fieldrules.is_raw(label):
         return ""
+    parts = label.split("_")
+    if " " not in label and len(parts) > 5:
+        # Number_of_trees_in_the_park is a description, and Pond_zq_tt_old_new_9_b is a name.
+        plain = all(part.isalpha() for part in parts) and context.reads_as_english(" ".join(parts).casefold())
+        return " ".join(parts) if plain else ""
     return label
 
 
-def suggestion(name, alias, ftype, cod_ab=False, inherited=None, names=(), table=None):
+# 0 = no, 1 = yes lists codes and says nothing about the field.
+_ONLY_CODES = re.compile(r"\W*\w{1,12}\s*=.*|(?:(?:yes|no|y|n|true|false|t|f|or|and|0|1)\W*)+", re.I)
+_NO_DEFINITION = re.compile(
+    r"(?:n/?a|none|null|tbd|tba|unknown|undefined|unused|total|code|alphanumeric|free text|producer defined|decimal degrees|(?:4|four)[- ]digit year|required|optional|attribute|same as\b.*|self[- ]?explanatory|user[- ]defined(?: field)?|"
+    r"(?:none|no|not|unknown)\b(?: \w+)? (?:available|provided|given|applicable|defined|documented|known|used|specified|entered|time)|"
+    r"unknown (?:at this time|value)|not (?:applicable|available)\b.{0,40}|to be (?:determined|defined|decided|added)|no (?:data|information|value)|coded values?(?: domain)?|this is an? (?:field|attribute|column)|(?:unknown|new|test) field|field description\b.*|needs? (?:a )?(?:definition|description)|imported from \w+|(?:no longer|not(?: currently)?|never) (?:used|in use|populated)|no (?:definition|description)\b.*|"
+    r"(?:enter|add|insert|see|refer to)\b.*|(?:definition|description)\b(?: (?:of|for|not|is|to)\b.*(?:field|attribute|available|provided|defined|come))?|"
+    r"(?:(?:field|attribute) )?(?:definition|description)|(?:reserved|deprecated|obsolete|placeholder|calculated|computed|legacy|custom|user) field|"
+    r"field (?:added|created|calculated|used)(?: by \w+)?|"
+    r"(?:short |long )?(?:text|string|integer|numeric|double|float|date|number|character)(?: (?:field|value|attribute|column))?(?:,? (?:length|width) \d+|,? \d+ characters)?)[.!]?", re.I)
+# The words of these empty phrases. Free text can be about anyone.
+_FILLERS = frozenset(re.findall(r"[a-z]{2,}", _NO_DEFINITION.pattern)) - {"free"} | {"n"}
+# ArcGIS writes these for its own fields, also into copies that carry another name.
+_ARCGIS_DEFINITION = re.compile(
+    r"internal feature number|feature geometry|sequential unique whole numbers|(?:length|area|perimeter) of feature in internal units|"
+    r"coordinates defining the features|positive real numbers that are automatically generated", re.I)
+_MAX_DEFINITION = 250
+
+
+# Low <10, high >20 is no markup.
+_TAG = re.compile(
+    r"</?(?:a|abbr|b|blockquote|body|br|code|div|em|font|h[1-6]|hr|html|i|img|li|ol|p|pre|small|span|strong|sub|sup|table|tbody|td|th|thead|tr|u|ul)"
+    r"(?:\s+[\w:-]+\s*=\s*(?:\"[^\"<>]*\"|'[^'<>]*'|[^\s<>\"']+))*\s*/?>", re.I)
+
+
+def _without_markup(text):
+    # Some editors store HTML, and some store it escaped.
+    return " ".join(_TAG.sub(" ", unescape(text or "")).split())
+
+
+def _points_outside(text):
+    """Say whether a text of the source holds an address, a path, a telephone number or the name of a person."""
+    return bool(re.search(r"://|\\\\|\b[A-Za-z]:[\\/]", text)
+                or re.search(r"\bwww\.|[\w-]\.(?:internal|local|lan|corp|com|edu|eu|gov|info|io|net|org|ae|bh|eg|iq|jo|kw|lb|ly|ma|om|ps|qa|sa|sd|sy|tn|ye|uk|us)\b|\(\d{3}\) ?\d{3}-\d{4}|\b\d{3}[-.]\d{3}[-.]\d{4}\b", text, re.I)
+                or _PERSON_IN_TEXT.search(text))
+
+
+def _says_nothing(name, alias, text):
+    text = _without_markup(text)
+    return (not re.search(r"[^\W\d_]{2}", text) or _NO_DEFINITION.fullmatch(text) or _ONLY_CODES.fullmatch(text) or _ARCGIS_DEFINITION.search(text)
+            or meanings.same_text(text, name) or meanings.same_text(text, alias or ""))
+
+
+def _left_unread(name, alias, text):
+    """Say whether a definition is not shown although it can say that the field holds a person: enter the name of the finder."""
+    text = _without_markup(text)
+    if len(text) <= _MAX_DEFINITION and source_definition(name, alias, text):
+        return False
+    return not (_ARCGIS_DEFINITION.search(text) or meanings.same_text(text, name) or meanings.same_text(text, alias or "")
+                or exposure.only_harmless_words(text, _FILLERS))
+
+
+def source_definition(name, alias, text):
+    """Return the definition of a field in the metadata of its source when it can stand as a meaning."""
+    text = _without_markup(text)
+    if len(text) > _MAX_DEFINITION:
+        # Keep whole sentences.
+        text = text[:_MAX_DEFINITION + 1]
+        ends = [found.end() for found in re.finditer(r"[^\W\d_]{3}[.!?](?=\s)", text)]
+        text = text[:ends[-1]] if ends else ""
+    # A meaning is a phrase, so one sentence needs no full stop.
+    text = text[:-1] if re.fullmatch(r"[^.]*[^\W_]\.", text) else text
+    if (_says_nothing(name, alias, text) or _points_outside(text)
+            or non_english_script(text) or looks_personal(text) or not context.reads_as_english(text)):
+        return ""
+    said, known = (set(_label_words(label)[0]) for label in (text, alias or ""))
+    return "" if said < known else text
+
+
+def suggestion(name, alias, ftype, cod_ab=False, inherited=None, names=(), table=None, definition=""):
     """Translate bare-name defaults to the rule engine's input vocabulary."""
     entry = inherited or {}
     meaning = (entry.get("meaning") or entry.get("meaning_en") or "").strip()
@@ -835,20 +1292,51 @@ def suggestion(name, alias, ftype, cod_ab=False, inherited=None, names=(), table
     if (meaning or unit) and not any(non_english_script(s) or looks_personal(s) for s in (meaning, unit)):
         shared = {"meaning": meaning, "unit": unit, "basis": entry.get("basis")}
     label = alias_meaning(name, alias)
-    hint = fieldrules.suggest(name, alias, ftype, cod_ab, shared, label, names, table)
+    label = label if context.explains(label, names) else ""
+    hint = fieldrules.suggest(name, alias, ftype, cod_ab, shared, label, names, table, source_definition(name, alias, definition))
+    if hint and (hint["basis"] == meanings.READABLE and not context.explains(hint["meaning"], names) or hint["basis"] == "name rule" and (context.LEFTOVERS & {*hint["meaning"].casefold().split()} or hint["meaning"].endswith(" non"))):
+        # The rules for personal fields still read it: student_1 says too little, but it is about a student.
+        hint = dict(hint, meaning="", basis="", refused=hint["meaning"])
+    if hint and hint["basis"] in ("name rule", meanings.READABLE) and meanings.arabic.is_arabic(alias) and not meanings.arabic.Label(alias).meaning() and (
+            meanings.arabic.unsaid_measure(alias, {*_label_words(hint["meaning"])[0]})):
+        # The alias begins with percentage of, and the name says only Burned.
+        hint = dict(hint, meaning="", basis="", refused=hint["meaning"])
     if hint and not non_english_script(hint["meaning"]) and not looks_personal(hint["meaning"]):
         return hint
     return None
 
 
+def table_of(names, title):
+    """Return the rules for one table. Title is the full name of the layer, with its groups."""
+    layer = title.rsplit("\\", 1)[-1]
+    return context.Table(names, title, shown=not (non_english_script(layer) or looks_personal(layer)))
+
+
+# Date of the visit of the inspector, and type, number, state, reason, time or length of something.
+_ARABIC_NO_NAME = re.compile(r"\s*(?:\u062a\u0627\u0631\u064a\u062e|\u0646\u0648\u0639|\u0639\u062f\u062f|\u062d\u0627\u0644\u0629|\u0633\u0628\u0628|\u0648\u0642\u062a|\u0645\u062f\u0629|\u0647\u0644)\b(?!.*(?:\u0645\u064a\u0644\u0627\u062f|\u0627\u0644\u0645\u064a\u0644\u0627\u062f))(?=(?:\s*\S+){4})", re.S)
 # A meaning from these sources can reveal a person that the field name does not.
 _OUTSIDE = frozenset({"other map", "shared defaults", "data source"})
+# The values can add to a meaning from these sources.
+_OWN_RULES = frozenset({"", "name rule", meanings.READABLE, context.TITLE})
 
 
-def suggests_person(name, hint, table):
-    """Screen a meaning written elsewhere, and the name in full words. Generated wording is not evidence."""
+_FULL_PLACE = re.compile(r"(?i)\b(area|building|city|company|district|governorate|municipality|neighborhood|organization|project|region|road|school|street|village) full (?=name\b)")
+
+
+def suggests_person(name, alias, hint, table, definition=""):
+    """Screen a meaning written elsewhere, and the name and an Arabic alias in full English words."""
+    # The definition in the source counts also where it is not shown itself.
+    text = _without_markup(definition)
+    if context.defines_person(text) or personal_name(text[:5000]) and (
+            non_english_script(text) and not _ARABIC_NO_NAME.match(text) or len(text.split()) < 4 and not _NO_DEFINITION.fullmatch(text)):
+        return True
     shown = hint.get("meaning") if hint.get("basis") in _OUTSIDE else ""
-    return personal_name(shown, table.spelled_out(name))
+    if personal_name(shown, table.spelled_out(name)) or table.lists_people(name, alias) or (
+            table.people and _label_matches(_BARE_NAME, name, alias)):
+        return True
+    labels = [meanings.arabic.Label(label) for label in (name, alias) if meanings.arabic.is_arabic(label)]
+    # The full name of a city is no name of a person.
+    return any(personal_name(_FULL_PLACE.sub(r"\1 ", text)) for label in labels for text in (label.words(), *label.subjects()))
 
 
 def _singular(name):
@@ -1005,7 +1493,7 @@ def _is_own(stem, subject, last_word):
     word = glossary.SHORT.get(stem, "")
     if stem in subject or word in subject:
         return True
-    if len(stem) < 3 or stem in glossary.PLAIN:
+    if len(stem) < 3 or stem in glossary.COMMON:
         return False
     # gov can be Governorates, close to government, but cat is a category and not one of the Catchments.
     start = word[:len(stem) + 1] or stem
@@ -1024,6 +1512,10 @@ def _overlap(source, side):
             shared = len(numbers[0] & numbers[1]) if None not in numbers else 0
         source.shared[side] = side.shared[source] = shared
     return shared / len(source.values)
+
+
+def _plain_number(value):
+    return int(value) if isinstance(value, str) and len(value) <= _MAX_DIGITS and value.strip().isdecimal() else value
 
 
 class _Side:
@@ -1052,11 +1544,16 @@ class _Side:
     def numbers(self):
         """Read text such as 7 as a number. Return nothing for 7 beside 007, which are different codes."""
         if not self._converted:
-            numbers = {int(v) if isinstance(v, str) and len(v) <= _MAX_DIGITS and v.strip().isdecimal() else v
-                       for v in self.values}
+            numbers = {_plain_number(v) for v in self.values}
             self._numbers = numbers if len(numbers) == len(self.values) else None
             self._converted = True
         return self._numbers
+
+    def holds(self, value):
+        """Say whether a value of another table is found here, compared in the same way as for the link."""
+        if isinstance(value, str) == self.text:
+            return value in self.values
+        return _plain_number(value) in (self.numbers() or ())
 
     def is_same_table(self, side):
         """Regions, Regions 2020 and a copy of Regions never refer to each other."""
@@ -1208,7 +1705,7 @@ def _filled(field):
 def _other_name(source, keys, whole):
     """Find the key, such as id, of the table that the source is named after."""
     # In permits, insp can be the inspector.
-    words = {source.stem, source.stem != "insp" and glossary.SHORT.get(source.stem)} - {"", None, False}
+    words = {source.stem, source.stem not in ("insp", "inspect") and glossary.SHORT.get(source.stem)} - {"", None, False}
     found = {}
     for side in (side for word in words for side in keys.get((word, source.kind, whole), ())):
         # When Land use has its own land_use_id, that field and not id is what the name means.
@@ -1281,7 +1778,7 @@ def _target(source, names, keys, large, imperfect, subjects):
     return _main(source, weak or same, not weak)
 
 
-def _find_links(layers):
+def _find_links(layers, keep=False):
     """State which table each identifying field refers to, from the names and the values."""
     sides, large = [], {}
     stems_of = [{_key_parts(field["name"])[0] for field in layer["fields"]} - {""} for layer in layers]
@@ -1313,7 +1810,8 @@ def _find_links(layers):
     for title, plain, is_copy in plain_names:
         title.leave_number_out(plain, is_copy)
     for layer, title, subject, copy in zip(layers, titles, subjects, _copies(layers)):
-        layer.pop("links", None)
+        for key in ("links", "_targets", "_repeated"):
+            layer.pop(key, None)
         field_names = {field["name"].casefold() for field in layer["fields"] if _has_field(layer, field["name"].casefold())}
         for field in layer["fields"]:
             values = field.pop("_identifiers", None)
@@ -1334,6 +1832,8 @@ def _find_links(layers):
                     side.field["rows"], _filled(side.field), len(side.values)):
                 for form in side.whole:
                     imperfect.setdefault((form, side.kind), []).append(side)
+                if keep and side.main and _filled(side.field) > len(side.values):
+                    side.layer.setdefault("_repeated", []).append(side.field["name"])
             continue
         if side.name not in _GENERAL_NAMES:
             names.setdefault(side.name, []).append(side)
@@ -1347,6 +1847,8 @@ def _find_links(layers):
             source.layer.setdefault("links", []).append(
                 {"from": source.layer["name"], "from_field": source.field["name"],
                  "to": target.layer["name"], "to_field": target.field["name"]})
+            if keep:
+                source.layer.setdefault("_targets", {})[source.field["name"]] = target
 
 
 def _keep_one_key(layer, table):
@@ -1359,37 +1861,131 @@ def _keep_one_key(layer, table):
             stem = re.sub(r"[\W_]+", "", re.sub(r"(?:id|code|key|number|no)$", "", name))
             named = name == "id" or len(stem) > 2 and (stem in title or title.rstrip("s") in stem)
             grouped = len(stem) > 2 and stem in group
-            ranked.append((not table.documented_key(name), not named, not grouped, not name.endswith("id"), place))
+            # Among uncertain ones, a text code comes before a number that may be a count.
+            likely = field.pop("_likely", False) and 1 + (field["type"] != "String")
+            ranked.append((likely, not table.documented_key(name), not named, not grouped, not name.endswith("id"), place))
     if ranked:
         layer["fields"][min(ranked)[-1]]["key"] = True
 
 
-def suggest_fields(layers, inherited=None):
-    """Add suggestions, one key for each table and the links between the tables. Call it once for all layers."""
+def personal_number(name, alias, texts, layer):
+    """Tell whether the object ID of a layer is the number of a person. A database can use such a column for it."""
+    table = table_of([name, *(field["name"] for field in layer["fields"])], layer["name"])
+    return looks_personal(alias) or personal_name(name, alias) or suggests_person(name, alias, {}, table, texts)
+
+
+def personal_value(number):
+    """Screen an object ID. One below a hundred million is too short for the number of a person."""
+    return number >= 100_000_000 and _sensitive_value(number)
+
+
+def shared_answer(glossary, name, own):
+    """Return the shared answer for a field. Defaults refer to AREA also where ArcGIS lists it as database.owner.table.AREA."""
+    return glossary.get(name.casefold()) or (glossary.get(name.rpartition(".")[2].casefold()) if name in own else None)
+
+
+# These meanings come from the name or the alias alone, so the values can refuse them.
+_FROM_LABELS = frozenset({"data source", "name rule", meanings.ARABIC, meanings.READABLE})
+
+
+def _settled(match, field, alias, table, extent, names=()):
+    """Let the values refuse a meaning, or choose between a name and an alias that say different things."""
+    odds = fieldrules.at_odds(field["name"], alias, field["type"], table)
+    if not odds:
+        text = fieldrules.allowed_by_values(match["meaning"], field, extent)
+        if not text and match["meaning"] and alias != field["name"]:
+            # The name can still be right where the alias is not.
+            by_name = suggestion(field["name"], field["name"], field["type"], names=names, table=table) or {"meaning": "", "basis": ""}
+            text, basis = fieldrules.allowed_by_values(by_name["meaning"], field, extent), by_name["basis"]
+            if coded := fieldrules.coded_name(match["meaning"], by_name["meaning"] or by_name.get("refused", ""), field):
+                text, basis = coded, match["basis"]
+            return dict(match, meaning=text, basis=basis if text else "", refused=by_name.get("refused", ""))
+        return dict(match, meaning=text, basis=match["basis"] if text else "")
+    left = [(text, basis) for text, basis in zip(odds, ("name rule", meanings.ARABIC)) if text and fieldrules.allowed_by_values(text, field, extent)]
+    if len(left) == 1:
+        return dict(match, meaning=left[0][0], basis=left[0][1])
+    field["_odds"] = True
+    return dict(match, meaning="", basis="")
+
+
+def suggest_fields(layers, inherited=None, keep=False, shown=None, answers=None):
+    """Add suggestions, one key for each table and the links between the tables. Call it once for all layers.
+
+    keep holds on to the values of the linked keys, so that the records can be checked against them.
+    shown maps layer names to the fields whose values the author allows. Every field that is not known to be harmless
+    loses its values here, after they have served the meanings, the key and the links. A meaning in answers counts too.
+    """
     glossary = {key.casefold(): term for key, term in (inherited or {}).items()}
     for layer in layers:
         fields = layer["fields"]
         names = frozenset(f["name"].casefold() for f in fields)
         cod_ab = fieldrules.is_cod_ab(names)
-        table = meanings.Table([f["name"] for f in fields])
+        table = table_of([f["name"] for f in fields], layer["name"])
+        own = layer["_schema"].own if "_schema" in layer else ()
+        # Aliases in French or Spanish do not explain a field in English.
+        labels = [field["alias"] for field in fields if field.get("alias") and field["alias"] != field["name"]]
+        foreign = meanings.language_of(labels)
+        foreign = foreign and 3 * sum(meanings.speaks(label, foreign) for label in labels) >= len(labels)
         for field in fields:
-            match = suggestion(field["name"], field.get("alias"), field["type"], cod_ab,
-                               glossary.get(field["name"].casefold()), names, table)
-            known = glossary.get(field["name"].casefold()) or {}
+            shared = shared_answer(glossary, field["name"], own)
+            definition, texts = field.pop("_definition", ("", ""))
+            # A text that several fields share, or a second one for this field, is no definition, but it can still name a person.
+            if _left_unread(field["name"], field.get("alias"), definition) if definition else not exposure.only_harmless_words(_without_markup(texts), _FILLERS):
+                field["_unread"] = True
+            alias = field.get("alias")
+            if foreign and alias and not meanings.arabic.is_arabic(alias) and (
+                    not meanings.is_english(alias) or sorted(_label_words(alias)[0]) == sorted(_label_words(field["name"])[0])):
+                # Every word of Code postal is an English one too, so the name postal_code says it better.
+                alias = field["name"]
+            match = suggestion(field["name"], alias, field["type"], cod_ab, shared, names, table, definition)
+            known = shared or {}
+            field.pop("_odds", None)
+            refused = {(match or {}).get("meaning"), (match or {}).pop("refused", ""), alias_meaning(field["name"], field.get("alias")),
+                       *(meanings.arabic.Label(label).meaning() for label in (field["name"], field.get("alias") or "") if meanings.arabic.is_arabic(label))}
+            if match and match["basis"] in _FROM_LABELS:
+                match = _settled(match, field, alias, table, layer.get("extent_wgs84"), names)
+                refused.add(match.pop("refused", ""))
+            field.pop("_open", None)
+            if not (match or {}).get("meaning") and alias_meaning(field["name"], field.get("alias")):
+                # The alias was read and refused, so it is no meaning either.
+                field["_open"] = True
             if match and not known.get("unit") and fieldrules.contradicted(
                     match["unit"], fieldrules.coordinate(field["name"]), field.get("range")):
                 match = dict(match, unit="")
+            # A name that gets no meaning, such as own_mgr, can still show a person.
+            person = suggests_person(field["name"], field.get("alias"), match or {}, table, texts)
+            web = field.pop("_web", False)
+            # Land uses, with an address in each record, is a link about them.
+            linked = web and (match or {}).get("basis") == meanings.ARABIC and not context.mentions_link(match["meaning"])
+            if not person and not field.get("personal") and (linked or (match or {}).get("basis", "") in _OWN_RULES):
+                seen = context.from_values((match or {}).get("meaning"), field.get("values"), web)
+                if seen:
+                    match = dict(match or {"role": "", "unit": ""}, meaning=seen, basis=context.VALUES)
+            refused -= {(match or {}).get("meaning"), "", None}
+            if refused:
+                field["_refused"] = refused
             if match and any(match[key] for key in ("meaning", "role", "unit")):
                 field["suggested"] = match
-                if suggests_person(field["name"], match, table):
-                    field["personal"] = True
-                    for key in ("stats", "distinct", "range", "values", "longest", "codes", "codes_omitted", "domain", "missing", "key", "_identifiers", "_unique", "_large"):
-                        field.pop(key, None)
             else:
                 field.pop("suggested", None)
+            if person:
+                field["personal"] = True
+                if field.get("key"):
+                    field["_hidden_key"] = True
+                for key in ("stats", "distinct", "range", "values", "longest", "codes", "codes_omitted", "domain", "missing", "key", "_identifiers", "_unique", "_likely", "_large", "_unlisted"):
+                    field.pop(key, None)
     for layer in layers:
+        if keep:
+            # Every record has another value here, and the name says that it is a number of the record.
+            layer["_numbers"] = {field["name"] for field in layer["fields"] if field.get("_unique") or field.get("_likely")}
         _keep_one_key(layer, meanings.Table([f["name"] for f in layer["fields"]]))
-    _find_links(layers)
+    _find_links(layers, keep)
+    for layer in layers:
+        for field in layer["fields"]:
+            if not field.get("personal") and _outside_domain(layer, field):
+                field["_outside"] = True
+        exposure.withhold(layer, lambda field, name=layer["name"]: meaning_basis(answers or {}, name, field),
+                          (shown or {}).get(layer["name"]))
     return layers
 
 
@@ -1404,18 +2000,33 @@ def meaning_basis(answer, layer_name, field):
     proposal = field.get("suggested", {})
     if proposal.get("meaning"):
         return proposal["meaning"], proposal["basis"]
-    label = alias_meaning(field["name"], field.get("alias"))
-    return label, "data source" if label else ""
+    label = "" if field.get("_open") else alias_meaning(field["name"], field.get("alias"))
+    return (label, "data source") if label and context.explains(label, ()) else ("", "")
 
 
 def field_unit(answers, layer_name, field):
     return _override(answers, layer_name, field).get("unit") or field.get("suggested", {}).get("unit", "")
 
 
+def _with_basis(answers, layers, basis):
+    return [f"{layer['name']}/{field['name']}" for layer in layers for field in layer["fields"]
+            if meaning_basis(answers, layer["name"], field)[1] == basis]
+
+
 def missing_meanings(answers, layers):
-    return [f"{layer['name']}/{field['name']}"
-            for layer in layers for field in layer["fields"]
-            if meaning_basis(answers, layer["name"], field)[1] in ("", meanings.READABLE)]
+    return _with_basis(answers, layers, "")
+
+
+def repeated_names(answers, layers):
+    """Name the fields whose meaning is only the field name, written as words."""
+    return _with_basis(answers, layers, meanings.READABLE)
+
+
+def chosen(answers, layer):
+    """Name the fields whose values are shown only because the author ticked them."""
+    ticks = answers.get("shown_values") or {}
+    return [field["name"] for field in layer["fields"]
+            if field.get("personal") is False and not field.get("_lookalike") and ticks.get(f"{layer['name']}/{field['name']}") == exposure.ticket(field)]
 
 
 def _calendar_ranges(layers):
@@ -1427,8 +2038,15 @@ def _calendar_ranges(layers):
             yield field.get("suggested", {}).get("role"), _utc(low), _utc(high)
 
 
+def _dates_hidden(field):
+    return field["type"] in _CALENDAR and (field.get("values_withheld") or field.get("codes"))
+
+
 def time_span(layers):
-    """Observation coverage excludes the dates describing the dataset itself."""
+    """Observation coverage excludes the dates describing the dataset itself. It is unknown when some dates are not shown."""
+    if any(_dates_hidden(field)
+           and (field.get("suggested") or {}).get("role") not in fieldrules.DATE_ROLES for layer in layers for field in layer["fields"]):
+        return None
     spans = [(lo, hi) for role, lo, hi in _calendar_ranges(layers)
              if role not in fieldrules.DATE_ROLES]
     if spans:
@@ -1437,8 +2055,12 @@ def time_span(layers):
 
 
 def date_roles(layers):
+    # The latest edit is unknown when one of the dates is not shown.
+    unknown = {(field.get("suggested") or {}).get("role") for layer in layers for field in layer["fields"] if _dates_hidden(field)}
     dates = {}
     for role, lo, hi in _calendar_ranges(layers):
+        if role in unknown:
+            continue
         if role in fieldrules.DATE_ROLES:
             if role in ("validityBegins", "creation"):
                 dates[role] = min(dates.get(role, lo), lo)
@@ -1557,6 +2179,9 @@ def _fmt(value, digits=15, comma=",", seconds=False, days=True):
         return value.isoformat(" ", "seconds" if seconds else "minutes")
     if isinstance(value, (date, time)):
         return value.isoformat()
+    if isinstance(value, (float, Decimal)) and not math.isfinite(value):
+        # A range domain without an end can have such a limit.
+        return str(value)
     if isinstance(value, float):
         # 3.6550000000000002 is stored for 3.655. Only digits after the point are rounded away.
         value = float(format(value, f".{digits if abs(value) < 1 else max(digits, len(str(int(abs(value)))))}g"))
@@ -1638,7 +2263,10 @@ def _is_label(field):
     labels = field["name"], field.get("alias") or ""
     words = {word for label in labels for word in _label_words(label)[0]}
     # The meaning explains names such as boro_ct, a code for the census tract.
-    explained = set(_label_words((field.get("suggested") or {}).get("meaning") or "")[0])
+    hint = field.get("suggested") or {}
+    meaning = hint.get("meaning") or ""
+    # Income by postal code holds incomes, so the words of the title do not count.
+    explained = set(_label_words(meaning.partition(" of ")[0] if hint.get("basis") in (context.TITLE, fieldrules.SOURCE) else meaning)[0])
     # Kwh_year holds an amount for each year, but tax_year does not, so there only likely years count as years.
     amounts = {"amount", "count", "pop", "population", "sum", "total"} | fieldrules.MEASURED | fieldrules.AMOUNTS | fieldrules.UNIT_WORDS
     if (words | explained) & {"year", "yr"} and field.get("range") and field["type"] in NUMERIC:
@@ -1714,6 +2342,8 @@ def _value_lines(field, link=None, unit=""):
         lines.append(f"{_fmt(distinct)} different values" if distinct > 1 else "One value")
     elif field["type"] == "String" and distinct is None and not lines and not field.get("codes_omitted"):
         lines.append(f"More than {_MAX_DISTINCT} different values")
+    if field.get("values_withheld") and not link and not field.get("key"):
+        lines.append("Values not shown")
     if field.get("codes_omitted"):
         lines.append(f"{_fmt(field['codes_omitted'])} codes, not listed")
     lines += [f"{_code(item['value'])} means no value ({_records(item['count'])})" for item in field.get("missing") or ()]
@@ -1781,6 +2411,14 @@ def _singular_verb(text):
     return {"were": "was", "come": "comes"}[verb] + " " + rest
 
 
+def source_label(field):
+    """Return an alias in another script. The owner wrote it to describe the field, and the English meaning can miss a part of it."""
+    label = _without_markup(field.get("alias"))
+    if not non_english_script(label) or meanings.same_text(label, field["name"]) or field.get("personal") or looks_personal(label) or _points_outside(label) or re.search(r"(?:\d[\s()/.-]*){8}", re.sub(r"\b(?:19|20)\d\d\s*[-/\u2013]\s*(?:19|20)\d\d\b", "", label)):
+        return ""
+    return label if len(label) <= _MAX_DEFINITION else label[:_MAX_DEFINITION].rsplit(None, 1)[0] + "\u2026"
+
+
 def field_table(answers, layer):
     rows, empty, found = [], [], []
     links = {link["from_field"]: link for link in layer.get("links") or []}
@@ -1796,7 +2434,8 @@ def field_table(answers, layer):
         lines = _value_lines(field, links.get(field["name"]), unit)
         if unit and not any(line.endswith(" " + unit) for line in lines):
             lines.insert(0, f"Unit: {unit}")
-        rows.append(([(meaning,), field["name"]] if meaning else [field["name"]], lines))
+        label = source_label(field)
+        rows.append(([(meaning,)] * bool(meaning) + [field["name"]] + [f"Label in the source: {label}"] * bool(label), lines))
     result = _table(("Field", "Values"), rows, ' width="40%"') + _origins_text(found) if rows else ""
     if empty:
         noun = "field" if len(empty) == 1 else "fields"
@@ -1864,10 +2503,38 @@ def _filled_share(layer):
     return f"{_fmt(filled * 1000 // cells / 10)}% of the values are filled" if cells else ""
 
 
+NO_KEY = "No field was recognized as the identifier of a record. It may need more than one field."
+_HIDDEN_KEY = "{} has another value in each record. It is personal, so its values are hidden."
+_GLOBAL = "A copy keeps the global ID {} only when it is made to preserve global IDs."
+_ROWS = "The row number {} identifies a record only in this source, because it can change when the data is copied."
+
+
+def _system_numbers(layer):
+    """Name the numbers that ArcGIS gives each record, and what they cannot promise."""
+    numbers = layer.get("_system") or {}
+    return [text.format(numbers[kind]) for kind, text in (("OID", _ROWS), ("GlobalID", _GLOBAL)) if numbers.get(kind)]
+
+
+def _without_key(layer):
+    """Tell whether every field was compared and none of them identifies a record."""
+    fields = layer["fields"]
+    return (bool(fields) and not layer.get("joined") and not layer.get("_personal_number") and 1 < fields[0].get("rows", 0) <= _MAX_KEYS
+            and not layer.get("_guids") and not any(field.get("key") or field.get("_possible") for field in fields))
+
+
+def _key_text(layer):
+    """Name a hidden field that identifies each record, or say that no key was found."""
+    if not _without_key(layer):
+        return ""
+    hidden = [field["name"] for field in layer["fields"] if field.get("_hidden_key")]
+    return " ".join((_HIDDEN_KEY.format(hidden[0]) if hidden else NO_KEY, *_system_numbers(layer)))
+
+
 def layer_facts(answers, layer):
     """Return the size, the owner and the share of filled values on one line."""
     facts = _size(layer), answers.get("owner"), _filled_share(layer)
-    return f"<p>{escape(' · '.join(filter(None, facts)))}</p>\n"
+    return f"<p>{escape(' · '.join(filter(None, facts)))}</p>\n" + (
+        f"<p>{escape(text)}</p>\n" if (text := _key_text(layer)) else "")
 
 
 def _span(low, high, ends):
@@ -1907,10 +2574,12 @@ def _size_text(answers, layer, item):
     part = _compared(layer, item["checked"])
     if not item["different"]:
         return f"{item['field']} matches the {noun} drawn on the map{part}"
-    unit = next(field_unit(answers, layer["name"], field) for field in layer["fields"] if field["name"] == item["field"])
+    field = next(field for field in layer["fields"] if field["name"] == item["field"])
+    unit = field_unit(answers, layer["name"], field)
     stored, drawn = (" to ".join(dict.fromkeys(_fmt(float(value), 4) for value in item[key])) for key in ("stored", "drawn"))
-    return (f"{item['field']} differs by more than {shapes.TOLERANCE:.0%} from the {noun} drawn on the map in "
-            f"{_fmt(item['different'])} of {_fmt(item['checked'])} {kind}{part}: it says {stored} {unit}, and the map shows {drawn} {unit}")
+    text = (f"{item['field']} differs by more than {shapes.TOLERANCE:.0%} from the {noun} drawn on the map in "
+            f"{_fmt(item['different'])} of {_fmt(item['checked'])} {kind}{part}")
+    return text if field.get("values_withheld") or field.get("codes") else f"{text}: it says {stored} {unit}, and the map shows {drawn} {unit}"
 
 
 def map_box(answers, layer):
@@ -1938,6 +2607,59 @@ def _personal(layer):
     return [field["name"] for field in layer["fields"] if field.get("personal")]
 
 
+def _rule_text(check):
+    count, one = check.records, check.records == 1
+    return {
+        checks.CODE: f"{check.field}: {_records(count)} with a code that the domain does not list",
+        checks.RANGE: f"{check.field}: {_records(count)} outside the allowed range",
+        checks.SUBTYPE: f"{check.field}: {_records(count)} with a value that does not fit the subtype",
+        checks.LINK: f"{check.field}: check {_records(count)} with a value that is not in {check.to}",
+        checks.REPEATED: f"{check.field}: check {_records(count)} that {'shares its' if one else 'share their'} value, "
+                         "although it should identify one record",
+        checks.ORDER: f"{check.field}: {_records(count)} with a date before {check.to}",
+        checks.SAME: f"check {_records(count)} with the same shape and values as another record, apart from their numbers",
+        checks.ORIGIN: f"check {_records(count)} at the position 0, 0, far from the others",
+    }[check.rule]
+
+
+def _every_subtype_known(layer):
+    """Tell whether each record has a subtype that exists. The others can hold a value that no subtype lists."""
+    own = (layer.get("subtypes") or {}).get("field")
+    return any(field["name"] == own and field.get("personal") is False and field["filled"] == field["rows"]
+               and not field.get("_unlisted") and not field.get("missing") for field in layer["fields"])
+
+
+def _outside_domain(layer, field):
+    domain = field.get("domain") or {}
+    if field["name"] not in layer.get("_certain", ()) or not domain.get("range") or not field.get("range"):
+        return False
+    fits = checks.domain_test(domain, None, field["type"])
+    try:
+        return bool(fits) and not all(map(fits, field["range"]))
+    except checks.Different:
+        return False
+
+
+def _rule_lines(layer):
+    """Name the fields whose values break a rule, from the full check or from what the scan already knows."""
+    done = [check for check in layer.get("rule_checks") or () if not check.reason]
+    checked = {check.field for check in layer.get("rule_checks") or ()
+               if check.rule in checks.DOMAINS and check.reason != checks.FAILED}
+    lines = [_rule_text(check) for check in done if check.records]
+    for field in layer["fields"]:
+        if field.get("personal") or field["name"] in checked:
+            continue
+        domain = field.get("domain") or {}
+        if field.get("_unlisted") and (not domain.get("varies_by_subtype") or _every_subtype_known(layer)):
+            lines.append(f"{field['name']}: {_records(field['_unlisted'])} with a code that the domain does not list")
+        elif field.get("_outside") or _outside_domain(layer, field):
+            lines.append(f"{field['name']}: some values are outside the allowed range")
+    more = len(lines) - _LISTED_LINES
+    if more > 1:
+        lines[_LISTED_LINES:] = [f"{_fmt(more)} more fields or links with such records"]
+    return lines
+
+
 def check_box(answers, layer):
     """List what a person should look at before trusting or sharing a layer."""
     lines = []
@@ -1946,6 +2668,9 @@ def check_box(answers, layer):
         lines.append(f"Classified as Public, but the data holds personal values in {some(personal)}")
     lines += [_place_text(layer, place) for place in layer.get("places") or () if place["outside"]]
     lines += [_size_text(answers, layer, item) for item in layer.get("sizes") or () if item["different"]]
+    lines += [f"{field['name']}: its name and its label in the source say different things, so it has no meaning yet"
+              for field in layer["fields"] if field.get("_odds") and not field.get("personal") and not meaning_basis(answers, layer["name"], field)[0]]
+    lines += _rule_lines(layer)
     if layer.get("geometry_problems"):
         lines.append(f"{_fmt(layer['geometry_problems'])} geometry problems")
     if layer.get("empty_shapes"):
@@ -1980,7 +2705,17 @@ def privacy_box(answers, layers, whole):
               for layer, names in hidden[:_SHOWN_CODES]]
     if len(hidden) > _SHOWN_CODES:
         lines.append(f"Personal values are not shown for {_fmt(len(hidden) - _SHOWN_CODES)} more layers")
-    if not hidden:
+    ticked = [(layer, names) for layer in layers if (names := chosen(answers, layer))]
+    lines += [f"The author chose to show the values of {some(names)}{' in ' + _name(layer) if whole else ''}. The tool cannot tell whether they name people."
+              for layer, names in ticked[:_SHOWN_CODES]]
+    if len(ticked) > _SHOWN_CODES:
+        lines.append(f"The author chose to show values for {_fmt(len(ticked) - _SHOWN_CODES)} more layers")
+    closed = [(layer, names) for layer in layers if (names := [field["name"] for field in layer["fields"] if field.get("_lookalike")])]
+    lines += [f"Values that look like the number of a person are not shown{' for ' + _name(layer) if whole else ''}: {some(names)}"
+              for layer, names in closed[:_SHOWN_CODES]]
+    if len(closed) > _SHOWN_CODES:
+        lines.append(f"Values that look like the number of a person are not shown for {_fmt(len(closed) - _SHOWN_CODES)} more layers")
+    if not hidden and not ticked and not closed:
         lines.append("No personal fields were found. The check can miss some.")
     return _box("Security and privacy", lines, "#f1ecf7")
 

@@ -111,6 +111,46 @@ def test_structural_columns_do_not_enter_cursor(inventory):
     assert [f[0] for f in readers.layer_fields(None)] == ["joined.value"]
 
 
+def _document(*entries):
+    return "<metadata><eainfo><detailed>" + "".join(
+        f"<attr><attrlabl>{name}</attrlabl><attrdef>{text}</attrdef></attr>" for name, text in entries) + "</detailed></eainfo></metadata>"
+
+
+def _described(monkeypatch, xml, path="C:/data/plots.shp"):
+    def metadata(target):
+        assert target == path
+        if isinstance(xml, Exception):
+            raise xml
+        return Obj(xml=xml)
+
+    monkeypatch.setitem(sys.modules, "arcpy", Obj(Describe=lambda _: Obj(catalogPath=path), metadata=Obj(Metadata=metadata)))
+    return readers.definitions(None)
+
+
+def test_the_source_defines_its_fields(monkeypatch):
+    xml = _document(("ZONE", " Flood zone "), ("empty", ""), ("a", "Automatic"), ("b", "Automatic"), ("c", "Automatic"),
+                    ("twice", "First"), ("Twice", "Second"))
+    assert _described(monkeypatch, xml) == {
+        f"{table}{name}": texts for table in ("", "plots.") for name, texts in {
+            "zone": ("Flood zone", "Flood zone"), "a": ("", "Automatic"), "b": ("", "Automatic"), "c": ("", "Automatic"),
+            "twice": ("", "First. Second")}.items()}
+
+
+@pytest.mark.parametrize("xml", ["", None, "<metadata>", "no xml", RuntimeError("no metadata"), OSError(), AttributeError(),
+                                 '<!DOCTYPE m [<!ENTITY a "b">]>' + _document(("zone", "&a;"))])
+def test_a_source_without_readable_metadata_defines_nothing(monkeypatch, xml):
+    assert _described(monkeypatch, xml) == {}
+
+
+def test_markup_in_a_definition_and_an_encoding_do_no_harm(monkeypatch):
+    xml = '<?xml version="1.0" encoding="UTF-16"?>' + _document(("k7", "Name <b>of the</b> owner\u00e9"))
+    assert _described(monkeypatch, xml, "C:/data/PLOTS.SHP")["plots.k7"][0] == "Name of the owner\u00e9"
+
+
+def test_the_metadata_of_a_service_is_not_requested(monkeypatch):
+    assert _described(monkeypatch, AssertionError("asked"), "https://example.org/FeatureServer/0") == {}
+
+
 def test_map_enumeration_preserves_zero_match_table_selection(monkeypatch):
     import contextlib
 
@@ -306,3 +346,63 @@ def test_statistics_leave_out_what_a_marker_distorts(monkeypatch):
     assert height["stats"] == {"median": 3, "outliers": 1, "unique": 60}
     assert depth["stats"] == {"unique": 69} and "stats" not in slope
     assert result["notes"] == []
+
+
+def _enterprise(shape_fields, *more, table="smt.Districts", area="", **properties):
+    """Describe a layer as an enterprise geodatabase does, which writes AREA with its table before it."""
+    names = [("OBJECTID", "OID"), ("SHAPE", "Geometry"), ("ZONE", "SmallInteger")]
+    names += [(name, "Double") for name in (area or table + ".AREA", *shape_fields, *more)]
+    return Obj(fields=[Obj(name=name, aliasName=name, type=kind, domain="") for name, kind in names], path="C:/x/dev.sde",
+               catalogPath="C:/x/dev.sde\\" + table, shapeType="Polygon", shapeFieldName="SHAPE",
+               areaFieldName=shape_fields[0], lengthFieldName=shape_fields[1], **properties)
+
+
+@pytest.mark.parametrize("table, shape_fields, more, joined", [
+    ("smt.Districts", ("SHAPE.AREA", "SHAPE.LEN"), (), False),
+    ("city.smt.Districts", ("SHAPE.STArea()", "SHAPE.STLength()"), (), False),
+    ("city.smt.Districts", ("st_area(shape)", "st_perimeter(shape)"), (), False),
+    ("smt.Districts", ("SHAPE.AREA", "SHAPE.LEN"), ("smt.Owners.LEVEL",), True)])
+def test_a_field_named_area_in_an_enterprise_geodatabase(inventory, table, shape_fields, more, joined):
+    data, api = inventory
+    api.Describe = lambda _: _enterprise(shape_fields, *more, table=table)
+    api.da.SearchCursor = lambda _, columns: nullcontext(iter([(1, 5.0, *(2.0 for _ in more), (1, 2))]))
+    data.listLayers = lambda: [_lyr("Districts")]
+    data.listTables = list
+    record, = readers.profile_layers(data, stats=False)
+    names = [field["name"] for field in record["fields"]]
+    assert [name for name in names if "(" not in name] == ["ZONE", table + ".AREA", *more]
+    assert record["joined"] is joined
+
+
+def test_the_area_of_the_shape_is_left_out_even_with_its_table_before_it(monkeypatch):
+    names = ("OBJECTID", "smt.Lots.GIS_AREA", "smt.Lots.SHAPE_Length", "smt.Lots.LEN")
+    description = Obj(catalogPath="C:/x/dev.sde\\smt.Lots", areaFieldName="smt.Lots.GIS_AREA", lengthFieldName="SHAPE.LEN",
+                      fields=[Obj(name=name, aliasName=name, type="Double", domain="") for name in names])
+    monkeypatch.setitem(sys.modules, "arcpy", Obj(Describe=lambda _: description, da=Obj(ListSubtypes=lambda _: {})))
+    assert [column[0] for column in readers.layer_fields(None)] == ["smt.Lots.LEN"]
+
+
+def test_a_join_of_enterprise_tables_is_still_a_join():
+    names = ["smt.Districts.OBJECTID", "smt.Districts.AREA", "smt.Owners.AREA"]
+    # The measures of the shape can stand in the list without a table.
+    for more in ([], ["st_area(shape)"]):
+        fields = [Obj(name=name, type="OID" if name.endswith("ID") else "Double") for name in names + more]
+        assert readers._own_names(Obj(catalogPath="C:/x/dev.sde\\smt.Districts", fields=fields)) == (frozenset(), True)
+
+
+def test_oracle_can_list_the_field_area_without_its_table(monkeypatch):
+    monkeypatch.setitem(sys.modules, "arcpy", Obj(Describe=lambda _: _enterprise(("SHAPE.AREA", "SHAPE.LEN"), area="AREA"),
+                                                  da=Obj(ListSubtypes=lambda _: {})))
+    assert [column[0] for column in readers.layer_fields(None)] == ["ZONE", "AREA"]
+
+
+@pytest.mark.parametrize("key", ["AREA", "smt.Districts.AREA"])
+def test_the_domain_of_a_subtype_reaches_a_field_with_its_table_before_it(monkeypatch, key):
+    description = _enterprise(("SHAPE.AREA", "SHAPE.LEN"))
+    description.fields[3].domain = "Small"
+    small, large = (Obj(name=name, domainType="Range", codedValues=None, range=(0, top), type="Double") for name, top in (("Small", 9), ("Large", 99)))
+    kinds = {code: {"Name": name, "SubtypeField": "ZONE", "Default": False, "FieldValues": {key: (None, domain)}}
+             for code, name, domain in ((1, "Homes", small), (2, "Shops", large))}
+    monkeypatch.setitem(sys.modules, "arcpy", Obj(Describe=lambda _: description, da=Obj(ListSubtypes=lambda _: kinds, ListDomains=lambda _: [small, large])))
+    schema = readers.layer_schema(None)
+    assert schema.domains == {"smt.Districts.AREA": {"varies_by_subtype": True}} and set(schema.certain) == {"ZONE"}
