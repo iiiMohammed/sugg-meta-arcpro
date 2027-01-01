@@ -35,7 +35,7 @@ The snapshot holds real published records, so it is not stored in Git. The maint
 
 ## Read the score
 
-Each check is a percentage of the items it can test, and the overall figure is their plain average. Look at the checks, not only the average: a check with 12 items moves it as much as one with 900. The baseline of 62.7% belongs to tool version 008, which added missing-value markers and more units. Earlier revisions scored 41.5%, 42.4% and 50.8% on the same samples. Several checks start at zero because the profile does not have a place for the answer yet. When it gains one, extend the small adapter functions in `score.py`.
+Each check is a percentage of the items it can test, and the overall figure is their plain average. Look at the checks, not only the average: a check with 12 items moves it as much as one with 900. The saved baseline is 89.0%. The first version scored 41.5% on the same samples. The small adapter functions in `score.py` say where each answer is in the profile, so extend them when the profile changes.
 
 ## Limits
 
