@@ -40,7 +40,8 @@ def test_the_tool_explains_every_field_of_the_invented_city():
     assert len(layers) == 5 and len(fields) == 37
     basis = [mdgen.meaning_basis(showcase.ANSWERS, name, field) for (name, _), field in fields.items()]
     assert all(meaning for meaning, _ in basis)
-    assert set(mdgen.missing_meanings(showcase.ANSWERS, layers.values())) == {
+    assert not mdgen.missing_meanings(showcase.ANSWERS, layers.values())
+    assert set(mdgen.repeated_names(showcase.ANSWERS, layers.values())) == {
         "Buildings/energy_kwh", "Buildings/owner_email", "Districts/area_km2"}
     assert not {"shared defaults", "other map", "data source"}.intersection(origin for _, origin in basis)
     assert {key for key, field in fields.items() if field.get("key")} == {
@@ -61,8 +62,8 @@ def test_the_readme_quotes_what_the_tool_writes():
     found = table(layers["Buildings"])
     assert found["num_floors"][0] == "Number of floors"
     assert found["last_insp_date"][0] == "Date of the last inspection"
-    assert found["bldg_height_m"] == ("Building height", ["3.2 to 39.7 m", "-999 means no value (38 records)"])
-    assert found["energy_kwh"][0] == "Energy" and found["energy_kwh"][1][0].endswith(" kWh")
+    assert found["bldg_height_m"] == ("Building height", ["Unit: m", "Values not shown", "-999 means no value (38 records)"])
+    assert found["energy_kwh"][0] == "Energy" and found["energy_kwh"][1][0] == "Unit: kWh"
     assert found["bldg_id"] == ("Identifier of the building", ["Key: different for every record"])
     assert found["district_id"] == ("Identifier of the district", ["Refers to id in Districts"])
     assert found["owner_email"] == ("Owner email", ["Personal data: values not shown"])

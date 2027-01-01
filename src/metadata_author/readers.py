@@ -5,12 +5,15 @@ import itertools
 import math
 import os
 import re
+from collections import Counter
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
+from datetime import datetime, timedelta
 from typing import NamedTuple
 from uuid import uuid4
+from xml.etree import ElementTree
 
-from . import _selected_tables, fieldrules, mdgen, shapes
+from . import _selected_tables, checks, fieldrules, mdgen, shapes
 
 
 class Cancelled(Exception):
@@ -195,6 +198,12 @@ class _Schema(NamedTuple):
     domains: dict  # field name to domain definition
     subtypes: dict | None
     unread: bool  # a definition exists but ArcGIS did not return it
+    assigned: frozenset  # the fields that name a domain
+    certain: dict  # the codes, or None for a range, of each domain that holds for every record
+    listed: dict  # the codes that at least one record can use, for each field whose domain is always a list
+    uncertain: tuple  # fields of a joined table, whose subtypes are not known
+    own: frozenset = frozenset()  # fields that carry the name of their own table without a join
+    tracking: frozenset = frozenset()  # the fields that ArcGIS fills with the last editor and the time
 
 
 def _domains(description):
@@ -218,17 +227,87 @@ def _labels(domain, domains):
     return dict(getattr(domain, "codedValues", None) or getattr(known, "codedValues", None) or {})
 
 
-def _definition_of(domain):
+# ArcGIS Pro writes the limits of a date domain in the form of the region, such as 1/1/2020 or 12/31/2030 11:59:59 PM.
+_REGIONAL = re.compile(
+    r"(\d{1,2})([/.-])(\d{1,2})\2(\d{4})(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?(?:\s*([AP])\.?M\.?)?)?", re.IGNORECASE)
+
+
+def _date_domains(domains):
+    return (domain for domain in domains
+            if getattr(domain, "domainType", "") == "Range" and getattr(domain, "type", None) == "Date")
+
+
+def _day_first(domains):
+    """Tell whether the limits of all date domains write the day first, or None when no limit shows it or they disagree."""
+    found = set()
+    for domain in _date_domains(domains):
+        for value in getattr(domain, "range", None) or ():
+            match = _REGIONAL.fullmatch(value.strip()) if isinstance(value, str) else None
+            if match and max(int(match[1]), int(match[3])) > 12:
+                found.add(int(match[1]) > 12)
+    return found.pop() if len(found) == 1 else None
+
+
+def _regional(text, day_first):
+    """Read a date in the form of a region, or return nothing when it has two readings."""
+    match = _REGIONAL.fullmatch(text.strip())
+    if not match:
+        return None
+    first, second = int(match[1]), int(match[3])
+    if first != second and day_first is None:
+        return None
+    day, month = (first, second) if day_first else (second, first)
+    hour = int(match[5] or 0)
+    if match[8]:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + 12 * (match[8] in "pP")
+    return datetime(int(match[4]), month, day, hour, int(match[6] or 0), int(match[7] or 0))
+
+
+def _other_calendar(year):
+    """Tell whether a year can be one of the Hijri calendar, such as 1441, the Buddhist, such as 2563, or another one."""
+    # The years 2999, 3000 and 9999 stand for no end.
+    return year < 1600 or 2400 <= year < 2800 or 4000 <= year < 9999
+
+
+def _limits(domain, day_first):
+    """Return the limits of a date domain as dates, or all of them as they are when one is not clear."""
+    found = [_moment(value, day_first) for value in domain.range]
+    texts = [read for value, read in zip(domain.range, found) if isinstance(value, str)]
+    if any(isinstance(read, str) or _other_calendar(read.year) for read in texts):
+        return domain.range
+    return found
+
+
+def _moment(value, day_first=None):
+    """Return a limit of a date domain as a cursor gives dates. ArcGIS can give text or the days since 1899-12-30."""
+    try:
+        if isinstance(value, str):
+            return _regional(value, day_first) or datetime.fromisoformat(value)
+        if isinstance(value, (int, float)):
+            days = int(value)
+            # The part of the day counts forward, also before 1899.
+            return datetime(1899, 12, 30) + timedelta(days=days, milliseconds=round(abs(value - days) * 86_400_000))
+    except (ValueError, OverflowError):
+        # Such as 1/2/2020 when no other limit shows the order of day and month.
+        pass
+    return value
+
+
+def _definition_of(domain, day_first=None):
     if domain is None:
         return None
     result = {"name": getattr(domain, "name", None) or "unnamed"}
     limits = getattr(domain, "range", None)
     if getattr(domain, "domainType", "") == "Range" and limits:
+        if getattr(domain, "type", None) == "Date":
+            limits = _limits(domain, day_first)
         return dict(result, kind="range", range=list(limits))
     return dict(result, kind="coded")
 
 
-def _subtypes(description, domains):
+def _subtypes(description, domains, own=frozenset()):
     """Return the labels of each field across all subtypes, and the subtypes in code order."""
     import arcpy
 
@@ -242,7 +321,13 @@ def _subtypes(description, domains):
     except (ValueError, *source_errors()):
         return {}, None, True
 
+    used = [domain for data in subtypes.values() for _, domain in data.get("FieldValues", {}).values()]
+    if not domains and any(_date_domains(used)):
+        # Another domain of the geodatabase can show the order.
+        domains = _domains(description)
+    day_first = _day_first([*domains.values(), *used])
     choices = {}
+    full = {name.rpartition(".")[2].casefold(): name for name in own}
 
     def add(field, code, label):
         seen = choices.setdefault(field, {}).setdefault(code, [])
@@ -254,12 +339,14 @@ def _subtypes(description, domains):
         subtype = data.get("SubtypeField")
         if not subtype:
             continue
+        subtype = full.get(subtype.casefold(), subtype)
         field_name = subtype
         add(subtype, identifier, data["Name"])
         entries = {}
         for field, (_, domain) in data.get("FieldValues", {}).items():
+            field = full.get(field.casefold(), field)
             labels = {} if domain is None else _labels(domain, domains)
-            entries[field] = {"field": field, "domain": _definition_of(domain), "codes": labels}
+            entries[field] = {"field": field, "domain": _definition_of(domain, day_first), "codes": labels}
             for code, label in labels.items():
                 add(field, code, label)
         items.append({"code": identifier, "name": data["Name"], "fields": entries})
@@ -269,50 +356,137 @@ def _subtypes(description, domains):
     return labels, {"field": field_name, "items": items} if items else None, False
 
 
-def _split_by_subtype(subtypes, domains):
-    """Keep under each subtype only the fields whose domain is not the same everywhere."""
+def _split_by_subtype(subtypes, domains, certain):
+    """Keep under each subtype only the fields whose domain is not the same everywhere.
+
+    Also return every code that a subtype gives such a field, unless a subtype allows other values.
+    """
     every = [item["fields"] for item in subtypes["items"]]
-    varying = set()
+    varying, either = set(), {}
     for field in dict.fromkeys(name for entries in every for name in entries):
         found = [entries.get(field, {"field": field, "domain": None, "codes": {}}) for entries in every]
         if all(entry == found[0] for entry in found):
             if found[0]["domain"]:
-                domains[field] = found[0]["domain"]
+                domains[field], certain[field] = found[0]["domain"], found[0]["codes"]
             else:
                 domains.pop(field, None)
+                certain.pop(field, None)
         else:
             varying.add(field)
+            certain.pop(field, None)
+            if all(entry["codes"] for entry in found):
+                either[field] = {code: label for entry in found for code, label in entry["codes"].items()}
             domains[field] = {"varies_by_subtype": True}
     items = [dict(item, fields=[entry for field, entry in item["fields"].items()
                                 if field in varying and entry["domain"]]) for item in subtypes["items"]]
-    return dict(subtypes, items=items)
+    return dict(subtypes, items=items), either
+
+
+def _own_names(description):
+    """Return the fields that stand behind the name of their own table without a join, and whether there is a join.
+
+    An enterprise geodatabase lists a field named AREA or LEN as database.owner.table.AREA. A join does so with every field.
+    """
+    names = [field.name for field in description.fields]
+    table = os.path.basename((getattr(description, "catalogPath", None) or "").replace("\\", "/")).casefold()
+    # Only a join puts a table before the object ID and the shape.
+    if all("." in name for name in names) or any("." in f.name and f.type in ("OID", "Geometry") for f in description.fields):
+        return frozenset(), True
+    return frozenset(name for name in names if "." in name and name.rpartition(".")[0].casefold() == table), False
 
 
 def _schema(description):
     system_types = {"OID", "Geometry", "Blob", "Raster", "GlobalID", "GUID", "XML"}
     calculated = {"shape_length", "shape_area", "shape", "objectid", "fid", "globalid", "st_length(shape)", "st_area(shape)"}
+    own, joined = _own_names(description)
+    shape = (getattr(description, "shapeFieldName", None) or "shape").rpartition(".")[2].casefold()
+    measures = set()
     for property_name in ("areaFieldName", "lengthFieldName"):
         field_name = getattr(description, property_name, None)
         if field_name:
-            calculated.add(field_name.rsplit(".", 1)[-1].casefold())
-    fields = [f for f in description.fields if f.type not in system_types
-              and f.name.rsplit(".", 1)[-1].casefold() not in calculated]
+            before, _, bare = field_name.casefold().rpartition(".")
+            # Oracle names the area of a shape SHAPE.AREA, and that is not the field AREA of the table.
+            (measures if before.rpartition(".")[2] == shape and not joined and bare not in calculated else calculated).add(bare)
+
+    def kept(name):
+        bare = name.rpartition(".")[2].casefold()
+        return bare not in calculated and (bare not in measures or name in own or "." not in name)
+    fields = [f for f in description.fields if f.type not in system_types and kept(f.name)]
     assigned = {f.name: f.domain for f in fields if getattr(f, "domain", "")}
     known = _domains(description) if assigned else {}
-    labels, subtypes, unread = _subtypes(description, known)
-    domains = {name: _definition_of(known[domain]) for name, domain in assigned.items() if domain in known}
+    labels, subtypes, unread = _subtypes(description, known, own)
+    day_first = _day_first(known.values())
+    domains = {name: _definition_of(known[domain], day_first) for name, domain in assigned.items() if domain in known}
     unread = unread or len(domains) < len(assigned)
+    certain = {name: _labels(known[assigned[name]], known) for name in domains}
+    either = {}
     if subtypes:
-        subtypes = _split_by_subtype(subtypes, domains)
+        subtypes, either = _split_by_subtype(subtypes, domains, certain)
+        certain[subtypes["field"]] = {item["code"]: item["name"] for item in subtypes["items"]}
+    uncertain = ()
+    if unread or subtypes and subtypes["field"] not in {f.name for f in fields}:
+        # A subtype can replace the domain of a field.
+        certain = either = {}
+    elif any("." in name for name in certain):
+        # ArcGIS gives the subtypes of the first table only.
+        table = os.path.basename(getattr(description, "catalogPath", None) or "").casefold()
+        uncertain = tuple(name for name in certain if "." in name and name.rpartition(".")[0].casefold() != table)
+        certain = {name: codes for name, codes in certain.items() if name not in uncertain}
+    certain = {name: None if domains.get(name, {}).get("kind") == "range" else codes for name, codes in certain.items()}
+    listed = {**either, **{name: codes for name, codes in certain.items() if codes}}
     columns = [(f.name, f.aliasName, f.type, {**_labels(known.get(assigned.get(f.name)), known), **labels.get(f.name, {})})
                for f in fields]
-    return _Schema(columns, domains, subtypes, unread)
+    tracking = frozenset(filter(None, (getattr(description, name, None) for name in (
+        "creatorFieldName", "createdAtFieldName", "editorFieldName", "editedAtFieldName"))))
+    return _Schema(columns, domains, subtypes, unread, frozenset(assigned), certain, listed, uncertain, own, tracking)
+
+
+def layer_schema(lyr):
+    import arcpy
+
+    return _schema(arcpy.Describe(lyr))
 
 
 def layer_fields(lyr):
-    import arcpy
+    return layer_schema(lyr).columns
 
-    return _schema(arcpy.Describe(lyr)).columns
+
+def _defined(text):
+    """Return the definition of each field in an ArcGIS metadata document, and all texts about it.
+
+    The definition is empty where the texts describe no single field. They can still say that the field is about a person.
+    """
+    # Metadata needs no entities of its own, and they can make a small file expand without end.
+    if not text or "<!ENTITY" in text:
+        return {}
+    found = {}
+    for entry in ElementTree.fromstring(re.sub(r"^\s*<\?xml[^>]*\?>", "", text)).iterfind("eainfo/detailed/attr"):
+        name, definition = (" ".join(" ".join(entry.find(key).itertext()).split()) if entry.find(key) is not None else ""
+                            for key in ("attrlabl", "attrdef"))
+        if name and definition:
+            found.setdefault(name.casefold(), {})[definition] = None
+    # Two tables in one document can each define a field of the same name, and a text on many fields describes none.
+    uses = Counter(definition for texts in found.values() for definition in texts)
+    return {name: (first if len(texts) == 1 and uses[first] < 3 else "", ". ".join(texts))
+            for name, texts in found.items() for first in [next(iter(texts))]}
+
+
+def definitions(lyr):
+    """Return what the metadata of the source says about its fields. A source that cannot answer says nothing."""
+    try:
+        import arcpy
+
+        path = getattr(arcpy.Describe(lyr), "catalogPath", "") or ""
+        # The metadata of a service would need another request to its server.
+        if not path or "://" in path:
+            return {}
+        with _quiet():
+            found = _defined(arcpy.metadata.Metadata(path).xml)
+        # A join puts the name of the table before the field. The path is that of the first table.
+        table = re.split(r"[\\/]", path)[-1].casefold().removesuffix(".shp").removesuffix(".dbf")
+        return found | {f"{table}.{name}": texts for name, texts in found.items()}
+    except Exception:  # noqa: BLE001 - these texts are an extra and must never stop a run
+        return {}
 
 
 def _number(value):
@@ -354,7 +528,8 @@ def _statistics(view, result, group):
 
     public = {}
     for field in result["fields"]:
-        if field.get("personal") or not field["filled"]:
+        # A record number that looks like the number of a person gives no median.
+        if field.get("personal") or field.get("_lookalike") or not field["filled"]:
             continue
         if group == "NUMERIC":
             # ArcGIS includes missing-value markers, so only the distinct count can be corrected.
@@ -529,14 +704,29 @@ def _scan(source, view, spatial, progress, cancelled, stats, geometry_check, sen
         "geometry_check": "not requested" if spatial else None, "notes": [],
     }
     structure = _schema(description)
-    schema = [(*field, f"{name}/{field[0]}" in sensitive) for field in structure.columns]
+    schema = [(*field, f"{name}/{field[0]}" in sensitive, structure.listed.get(field[0])) for field in structure.columns]
     columns = [field[0] for field in schema]
-    result["joined"] = joined or any("." in col for col in columns)
+    result["joined"] = joined or any("." in col and col not in structure.own for col in columns)
     if token:
         columns.append(token)
     with arcpy.da.SearchCursor(view, columns or ["OID@"]) as cursor:
         rows = _stream(cursor, result, token, progress, cancelled, bounds)
         result["fields"] = mdgen.profile(schema, rows)
+    defined = definitions(source)
+    for field in result["fields"]:
+        if field["name"].casefold() in defined:
+            field["_definition"] = defined[field["name"].casefold()]
+    # The object ID is no field of the layer here, but the list of records names it.
+    result["_personal_number"] = any(
+        mdgen.personal_number(field.name, field.aliasName, defined.get(field.name.casefold(), ("", ""))[1], result)
+        for field in description.fields if field.type == "OID")
+    # Kept for check_rules and the warnings, then discarded.
+    result.update(_schema=structure, _query=bool(query), _certain=structure.certain,
+                  _system={field.type: field.name for field in description.fields if field.type in ("OID", "GlobalID")},
+                  # They are not read, and each can identify the records.
+                  _guids=[field.name for field in description.fields if field.type.upper() == "GUID"],
+                  _heights=spatial and bool(getattr(description, "hasZ", False) or getattr(description, "hasM", False)),
+                  _single_points=spatial and description.shapeType.lower() == "point")
     if structure.unread:
         result["notes"].append(mdgen.DOMAINS_UNREAD)
     mdgen.attach_domains(result, structure.domains, structure.subtypes)
@@ -738,3 +928,66 @@ def compare_shapes(sources, layers, answers, cancelled=lambda: False):
             # A bus stop that names a school need not stand inside it. Then most features are outside.
             if place and place["checked"] and place["outside"] * 2 <= place["checked"]:
                 layer["places"].append(place)
+
+
+def _screened(rows, people):
+    """Pass the rows on and note the first object ID that looks like the number of a person, as one such value marks a field."""
+    for row in rows:
+        if not people and mdgen.personal_value(row[0]):
+            people.append(True)
+        yield row
+
+
+def _read_records(item, layer, wanted, cancelled):
+    """Give every record of a layer to the rules."""
+    import arcpy
+
+    subtypes = layer["_schema"].subtypes
+    own = subtypes["field"] if subtypes else ""
+    people = []
+    with _read_view(item, layer["geometry"] != "table") as view:
+        for check in wanted:
+            if getattr(check, "possible", None):
+                with arcpy.da.SearchCursor(view, check.possible) as cursor:
+                    check.leave_out(checks.codes(_every(cursor, cancelled), len(check.possible)))
+        wanted = [check for check in wanted if not check.reason]
+        columns = list(dict.fromkeys(name for check in wanted for name in checks.reads(check)))
+        if own not in columns and any(isinstance(check.fits, dict) for check in wanted):
+            columns.append(own)
+        markers = {name: _markers(layer, name) for name in columns}
+        # The object ID of a joined row or of a query layer may lead to no record, a text file has none,
+        # and that of a person is private.
+        numbered = not (layer["joined"] or layer["_query"] or layer.get("_personal_number")) and getattr(arcpy.Describe(view), "hasOID", True)
+        with arcpy.da.SearchCursor(view, ["OID@", *columns] if numbered else columns) as cursor:
+            rows = _every(cursor, cancelled)
+            rows = _screened(rows, people) if numbered else rows
+            checks.run(wanted, columns, rows if numbered else ((None, *row) for row in rows), own, markers)
+    if people:
+        for check in wanted:
+            check.ids = []
+
+
+def check_rules(sources, layers, cancelled=lambda: False):
+    """Read each layer once more and find the records that break a rule. Call it after the links are known."""
+    items = {item.longName: item for item in sources}
+    hidden = {layer["name"] for layer in layers if layer["filtered"] or layer["joined"] or layer["_query"]}
+    for layer in layers:
+        structure = layer["_schema"]
+        layer["rule_checks"] = checks.plan(structure, layer, hidden)
+        wanted = [check for check in layer["rule_checks"] if not check.reason]
+        while wanted:
+            try:
+                _read_records(items[layer["name"]], layer, wanted, cancelled)
+                break
+            except (SelectionError, ArithmeticError, AttributeError, TypeError, ValueError, *source_errors()):
+                if cancelled():
+                    raise Cancelled() from None
+                # A shape that cannot be read must not cost the rules about the fields.
+                rest = [check for check in wanted if check.field != checks.SHAPE]
+                for check in wanted:
+                    check.stop("" if check in rest and len(rest) < len(wanted) else checks.FAILED)
+                wanted = rest if len(rest) < len(wanted) else []
+        if cancelled():
+            raise Cancelled()
+        if any(check.reason and check.reason != checks.PERSONAL for check in layer["rule_checks"]):
+            layer["notes"].append(mdgen.RULES_NOT_CHECKED)

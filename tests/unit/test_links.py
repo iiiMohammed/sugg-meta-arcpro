@@ -257,6 +257,15 @@ def test_several_words_and_short_forms(used, layer_name, linked):
     assert found == ([("Visits", used, layer_name, "id")] if linked else [])
 
 
+@pytest.mark.parametrize("key,layer_name,used", [
+    ("build_id", "Buildings", "building_id"), ("camp_id", "Campsites", "campsite_id"), ("elect_id", "Elections", "election_id"),
+    ("depart_id", "Departments", "department_id"), ("treat_id", "Treatments", "treatment_id"),
+])
+def test_the_start_of_the_layer_name_is_its_key_even_when_it_is_a_word(key, layer_name, used):
+    found = links(typed("Visits", **{used: ("Integer", USED)}), typed(layer_name, **{key: ("Integer", range(1, 14))}))
+    assert found == [("Visits", used, layer_name, key)]
+
+
 def test_two_tables_of_the_same_records_are_linked_once():
     tables = [typed("Regions", region_id=("Integer", REGIONS), area=("Integer", REGIONS)),
               typed("Region boundaries", region_id=("Integer", REGIONS))]

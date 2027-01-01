@@ -77,7 +77,7 @@ def test_public_labels_and_numeric_measures():
 def test_dates_ordered_and_distinct_from_update_events():
     start = dt.datetime(2025, 6, 7, 8, 9)
     records = layer([(start, dt.date(2025, 6, 8), dt.date(2026, 1, 1))],
-                    [("seen", "", "Date", None), ("inspection", "", "DateOnly", None),
+                    [("observation_date", "", "Date", None), ("inspection_date", "", "DateOnly", None),
                      ("modified", "", "DateOnly", None)])
     mdgen.suggest_fields([records])
     assert mdgen.time_span([records]) == (start, dt.datetime(2025, 6, 8))
@@ -86,12 +86,12 @@ def test_dates_ordered_and_distinct_from_update_events():
 
 
 def test_author_and_alias_meanings_and_units():
-    fields = [("height_m", "Tree height", "Double", None), ("status", "status", "String", None)]
+    fields = [("height_m", "Tree height", "Double", None), ("label", "label", "String", None)]
     data = mdgen.suggest_fields([layer([(8, "Healthy")], fields)])
     answers = dict(ANSWERS, fields={"Tree records/height_m": {"meaning_en": "Measured height"}})
     description = mdgen.description(answers, data)
     assert "<b>Measured height</b><br/>\nheight_m</td>" in description and ">8 m</td>" in description
-    assert mdgen.missing_meanings(answers, data) == ["Tree records/status"]
+    assert mdgen.repeated_names(answers, data) == ["Tree records/label"] and not mdgen.missing_meanings(answers, data)
     assert mdgen.alias_meaning("column", "\u03ba") == ""
     assert mdgen.alias_meaning("Area", "AREA") == ""
 
@@ -747,3 +747,131 @@ def test_a_range_of_times_shows_both_ends_alike():
     ends = [dt.datetime(2024, 1, 1), dt.datetime(2024, 1, 1, 0, 0, 30)]
     field = dict(column(*ends, kind="Date"), name="seen", alias="seen", values=None, range=ends)
     assert mdgen._value_lines(field)[0] == "2024-01-01 00:00:00 to 2024-01-01 00:00:30"
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Depth of the well below ground.", "Depth of the well below ground"),
+    ("&lt;p&gt;Depth of the <b>well</b>&lt;/p&gt;", "Depth of the well"),
+    ("Depth of the well. Measured once a year.", "Depth of the well. Measured once a year."),
+    ("Depth of the well. " + "Measured from the top of the casing. " * 9, "Depth of the well. " + "Measured from the top of the casing. " * 5 + "Measured from the top of the casing."),
+    ("wdpth", ""), ("WDPTH", ""), ("Well depth", ""), ("N/A", ""), ("See the data dictionary", ""), ("No description provided", ""),
+    ("Internal feature number.", ""), ("Length of feature in internal units.", ""), ("Profondeur du puits", ""), ("\u0639\u0645\u0642", ""),
+    ("Fragen an team@example.org", ""), ("Depth, see https://example.org", ""), ("7", ""), ("", ""), (None, ""), ("depth " * 90, "")])
+def test_which_definitions_can_be_shown(text, expected):
+    assert mdgen.source_definition("wdpth", "Well depth", text) == expected
+
+
+def _with_definition(text, name="kind", alias="", answers=None, kind="String"):
+    layer = {"name": "Plots", "fields": mdgen.profile([(name, alias, kind, None)], [("Invented",)])}
+    layer["fields"][0]["_definition"] = (text, text)
+    mdgen.suggest_fields([layer], answers)
+    assert "_definition" not in layer["fields"][0]
+    return layer["fields"][0]
+
+
+def test_a_definition_comes_after_shared_defaults_and_before_the_alias():
+    text = "Way in which the plot is used"
+    assert _with_definition(text, alias="Use type")["suggested"]["basis"] == "source metadata"
+    assert _with_definition(text, answers={"kind": {"meaning": "Class of use"}})["suggested"]["meaning"] == "Class of use"
+    assert _with_definition("", alias="Use type")["suggested"]["basis"] == "data source"
+
+
+def test_a_definition_of_a_person_hides_the_values_even_when_another_meaning_is_shown():
+    for answers in (None, {"kind": {"meaning": "Class of use"}}):
+        field = _with_definition("Name of the owner", answers=answers)
+        assert field["personal"] and "values" not in field and "distinct" not in field
+    assert not _with_definition("Name of the park")["personal"]
+
+
+@pytest.mark.parametrize("text", [
+    "Inspector who approved the permit", "Person responsible for the asset", "Who made the visit", "Name of the person who made the visit",
+    "Name of the owner. Questions to team@example.org", "Phone number of the facility", "Name of the inspector who signed",
+    "Name of inspector conducting the inspection", "Name of tenant occupying unit", "Surveyor's name", "Contractor name per permit",
+    "Name of the owner and account status", "Name of the person or company holding the permit", "Observer who recorded the sighting",
+    "Technician who installed the meter", "Contact name", "Contact person for the facility", "Contact phone number", "Contact email",
+    "Contact name and phone number for the site", "Name of contact", "Owner", "Owner of the parcel", "Owner name", "Mailing address of the property",
+    "Contact Name", "Phone Number", "Email Address", "Contact Person", "Contact Phone Number", "Contact Name for the facility",
+    "Phone Number of the facility", "Last name", "First name", "Full name", "Middle initial", "Birthday", "SSN", "DOB",
+    "Name of the assigned inspector", "Name of field inspector", "Name of the surveying technician", "Name of the property's owner",
+    "Name(s) of owner", "Initials of data collector", "Project manager", "Point of contact", "Second owner",
+    "Owner of the property per county records", "Number of the passport", "Installed in 2020. Owner of the parcel",
+    "Name of the owner from the tax roll", "Name of the owner is taken from the tax roll", "Name of the owner - from tax roll", "Name of the applicant shown on the permit",
+    "Owner from the tax roll", "Verified by the field inspector", "Assigned to the maintenance technician", "Name of the geologist who logged the well",
+    "Name of the head of household", "Number of the contact person", "Contact Mailing Address for the facility", "Tenant of the main building", "This field is the owner of the parcel",
+    "\u0627\u0633\u0645 \u0645\u0627\u0644\u0643 \u0642\u0637\u0639\u0629 \u0627\u0644\u0623\u0631\u0636", "\u0631\u0642\u0645 \u0647\u0648\u064a\u0629 \u0645\u0627\u0644\u0643 \u0627\u0644\u0639\u0642\u0627\u0631", "\u0631\u0642\u0645 \u062c\u0648\u0627\u0644 \u0645\u0627\u0644\u0643 \u0642\u0637\u0639\u0629 \u0627\u0644\u0623\u0631\u0636", "\u0627\u0633\u0645 \u0627\u0644\u0645\u0641\u062a\u0634 \u0627\u0644\u0630\u064a \u0632\u0627\u0631 \u0627\u0644\u0645\u0648\u0642\u0639", "\u062a\u0627\u0631\u064a\u062e \u0645\u064a\u0644\u0627\u062f \u0645\u0627\u0644\u0643 \u0642\u0637\u0639\u0629 \u0627\u0644\u0623\u0631\u0636",
+    "Owner of the property (individual or company)", "Owner of the parcel in county records", "Private owner of the land", "Owner of the property in the city",
+    "Enter the owner's name", "Enter the full name of the property owner", "Same as owner name", "See owner name", "Name of owner 2",
+    "This field contains the owner of the parcel", "This field contains the mailing address of the property", "Contains the property address",
+    "Contact First Name for the facility", "Contact Cell Phone for the site", "Contact Details for the site", "Parent's name", "Edited by user",
+    "Number of the employee who made the visit", "Badge no. of the inspector", "Name of the registered agent",
+    "Date of birth", "Last edited by", "User who last edited the record", "ID number of the employee", "Employee ID",
+    "Text of the record. " * 20 + "Holds the name of the owner."])
+def test_a_definition_about_a_person_hides_the_values(text):
+    assert _with_definition(text)["personal"]
+
+
+@pytest.mark.parametrize("text", [
+    "Contact the GIS department for more information", "Percent of owner-occupied housing units", "Flood zone. Contact the office for details",
+    "Number of people living in the tract", "Date the record was last edited by the county", "Unique identifier assigned by the county",
+    "Primary key for table lookup. Assigned by table creator.", "National identifier of the station", "Height of each individual tree",
+    "Unique identifier for each individual feature", "Street name portion of the address", "Type of owner of the road",
+    "Owner of the road, such as city, county or state", "Height in feet as reported by the owner", "Number of mobile homes in the tract",
+    "Percent of housing units occupied by the owner", "Cell number in the grid", "User comments about the hydrant", "Resident population in 2020",
+    "Name of the park", "Name of the owner agency", "Type of telephone pole", "Total number of owners", "Registered voters in the precinct", "Date the inspector visited the site", "Date the contractor finished the work",
+    "Depth the driller reported", "Species the observer identified", "Date the owner purchased the property", "Whether the owner is responsible for maintenance",
+    "Is the property owner occupied", "Name of the geologic member", "Member of the geologic formation", "Sampler used to collect the sample",
+    "Hydrant status. Please email corrections to the GIS department", "\u062a\u0627\u0631\u064a\u062e \u0632\u064a\u0627\u0631\u0629 \u0627\u0644\u0645\u0641\u062a\u0634 \u0644\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0645\u064a\u062f\u0627\u0646\u064a", "\u0627\u0633\u0645 \u0627\u0644\u062d\u064a \u0627\u0644\u0630\u064a \u062a\u0642\u0639 \u0641\u064a\u0647 \u0627\u0644\u0642\u0637\u0639\u0629",
+    "Parent ID", "Parent identifier", "Assessor Identification Number",
+    "Tax parcel ID from the county assessor", "Document number from the recorder", "Collected by GPS", "Created by digitizing aerial photos",
+    "Created by Public Works", "Reviewed by staff (Y/N)", "Approved by council", "Last updated by the city on this date", "Name of the operator", "Operator of the well", "Operator",
+    "Name of the user district", "Name of the resident parking zone", "Name of the school attended by students", "Contact Springfield Public Works for details", "Year the structure was built, as entered by the user"])
+def test_a_definition_about_something_else_hides_nothing(text):
+    assert not _with_definition(text)["personal"]
+
+
+@pytest.mark.parametrize("text", [
+    "Definition not available", "None provided", "Unknown at this time", "Description of field", "Same as above", "Self-explanatory", "Calculated field",
+    "Not used", "No longer used", "Required", "Attribute", "Date field", "String field", "Text field, length 50", "User-defined", "Field added by user", "Decimal degrees", "4 digit year", "Yes/No", "0 = no, 1 = yes",
+    "Not applicable to this dataset", "To be determined", "No data", "Unknown value", "Coded values", "Text, 50 characters", "This is a field",
+    "Zones listed at gis.example.us/zones", "Zones listed at WWW.EXAMPLE.ORG", "Call (555) 123-4567 about zone",
+    "Zones from \\\\server\\gis\\zones.gdb", "Zones from C:\\gis\\zones.shp", "Zones listed at codes.example.org/zones",
+    "Flood zone, listed at www.example.org/codes", "Flood zone of the site. Contact: Jane Example"])
+def test_a_placeholder_or_an_address_is_no_meaning(text):
+    field = _with_definition(text, name="insp_date", kind="Date")
+    assert field["suggested"]["meaning"] == "Date of the inspection"
+
+
+@pytest.mark.parametrize("text", ["Slope class: Low <10, Medium 10-20, High >20 percent", "Depth class: 1 if depth < 5 m, 2 if depth > 5 m"])
+def test_comparison_signs_in_a_definition_stay(text):
+    assert _with_definition(text)["suggested"]["meaning"] == text
+
+
+def test_a_definition_that_says_less_than_the_rule_is_not_used():
+    assert _with_definition("Latitude", name="lat", kind="Double")["suggested"]["meaning"] == "Latitude of the location"
+
+
+@pytest.mark.parametrize("hidden,shown", [
+    (["ps_nom", "ps_prenom"], ["nom"]), (["nombre", "apellidos"], ["calle"]), (["nombres", "apellido_paterno"], []),
+    (["nome", "cognome"], ["via"]), (["nome", "sobrenome"], []), (["nom", "prenom1"], []), (["nom_1", "prenom_1"], []),
+    (["nom_famille"], []), (["name", "Vorname"], ["ort"]), (["Pr\u00e9nom", "Nom"], []), ([], ["name", "nombre"]),
+    (["prenom"], ["nombre", "annee"])])
+def test_european_names_of_people_are_personal(hidden, shown):
+    names = [*hidden, *shown]
+    for labels in ([(name, name) for name in names], [(f"c{n}", name) for n, name in enumerate(names)]):
+        fields = mdgen.profile([(name, alias, "String", {}) for name, alias in labels], [tuple("ab"[n % 2] for n in range(len(names)))])
+        assert [field["personal"] for field in fields] == [True] * len(hidden) + [False] * len(shown)
+
+
+@pytest.mark.parametrize("name", ["idade", "hausnummer", "idrante", "identiteit"])
+def test_a_word_that_begins_with_id_is_no_key(name):
+    field, = mdgen.profile([(name, "", "Integer", {})], [(n,) for n in range(3, 33)])
+    assert not field.get("key")
+
+
+def test_statistics_about_births_stay_and_a_lone_sign_is_no_value():
+    assert not mdgen.personal_name("birth_order") and mdgen.personal_name("birth_date") and mdgen.personal_name("birth_place")
+    field, = mdgen.profile([("state", "", "String", {})], [("open",), ("-",), ("undefined",), ("closed",)])
+    assert [item["value"] for item in field["missing"]] == ["-", "undefined"] and field["values"] == [["closed", 1], ["open", 1]]
+    for others in ([], [(f"n{n}",) for n in range(40)]):
+        field, = mdgen.profile([("sign", "", "String", {})], [*others, ("+",), ("-",), ("+",)])
+        assert not field.get("missing")

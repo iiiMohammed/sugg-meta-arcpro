@@ -122,3 +122,22 @@ def test_a_shared_personal_meaning_removes_the_marker():
     field, = mdgen.suggest_fields([{"name": "Wells", "fields": fields}],
                                   {"ref": {"meaning_en": "Owner phone"}})[0]["fields"]
     assert field["personal"] and "missing" not in field
+
+
+@pytest.mark.parametrize("text", ["no data", "No data", "NO DATA", "Not known", "Unknown", "\u063a\u064a\u0631 \u0645\u062d\u062f\u062f"])
+def test_answers_that_nobody_has_are_no_values(text):
+    field = mdgen.profile([("soil", "", "String", {})], iter([(text,), ("clay",), ("sand",)]))[0]
+    assert field["missing"] == [{"value": text, "count": 1}] and field["distinct"] == 2
+    # A domain that lists the word gives it a meaning.
+    field = mdgen.profile([("soil", "", "String", {text: "Not examined"})], iter([(text,), ("clay",)]))[0]
+    assert "missing" not in field
+
+
+def test_a_service_can_be_not_available():
+    assert "missing" not in mdgen.profile([("parking", "", "String", {})], iter([("Not available",), ("Free",)]))[0]
+
+
+def test_the_year_3000_closes_a_valid_record():
+    rows = [(dt.date(2020, 1, day),) for day in range(1, 9)] + [(dt.date(3000, 1, 1),)] * 2
+    field = mdgen.profile([("enddate", "", "DateOnly", {})], iter(rows))[0]
+    assert field["missing"] == [{"value": dt.date(3000, 1, 1), "count": 2}]

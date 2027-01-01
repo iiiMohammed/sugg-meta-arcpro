@@ -6,6 +6,7 @@ data/
 *.sde
 *.aprx
 *.pyt*.xml
+!/src/suggest_metadata.SuggestMetadata.pyt.xml
 
 # Workstation settings, dependencies and generated files
 .DS_Store
