@@ -16,7 +16,8 @@ How to use it: [README](README.md) and [author guide](docs/author-guide.md).
 ## What it is not
 
 - Not a publishing tool. It has no step that uploads, shares or deploys anything.
-- Not an online or model-based writer. It builds text from rules and from the data, on the author's machine.
+- Not an online or model-based writer. It builds text from rules and from the data, on the author's machine. A separate tool can ask
+  a model that the author chose for field meanings. It is optional, and the product must be useful without it.
 - Not an exporter of data. It can describe a download in DCAT-AP and Croissant, but the author makes and uploads the file.
 - Not a data editor. It reads source rows and never changes them.
 - Not a compliance check. It cannot say that a map holds no personal data.

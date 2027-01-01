@@ -82,7 +82,7 @@ def session(tmp_path, monkeypatch):
     )
     module = new_tool(monkeypatch, api)
     module.ORG_DEFAULTS = tmp_path / "shared.json"
-    (operation,) = module.Toolbox().tools
+    operation = module.Toolbox().tools[0]
     form = operation()
     fields_in_order = form.getParameterInfo()
     lookup = {item.name: item for item in fields_in_order}
@@ -430,9 +430,9 @@ def test_both_field_tables_are_saved_as_one_answer(session):
 
 
 def test_new_parameter_is_last_so_positions_stay_the_same(session):
-    assert [p.name for p in session.ps[-12:]] == [
+    assert [p.name for p in session.ps[-13:]] == [
         "fields", "statistics", "geometry_check", "units", "prohibit_copying",
-        "standard_files", "dataset_page", "published", "version", "downloads", "rule_checks", "shown_values"]
+        "standard_files", "dataset_page", "published", "version", "downloads", "rule_checks", "shown_values", "ai_suggestions"]
 
 
 def rename_alias(session, alias):
@@ -499,13 +499,14 @@ def test_the_run_names_the_fields_without_a_meaning(session):
     assert any("No meaning yet: Sites/" in text or "only repeats the field name: Sites/" in text for text in session.log)
 
 
-def test_every_entry_of_the_form_has_help(session):
-    root = ElementTree.parse(TOOL.with_name("suggest_metadata.SuggestMetadata.pyt.xml")).getroot()
+@pytest.mark.parametrize("name", ["SuggestMetadata", "SuggestMeanings"])
+def test_every_entry_of_the_form_has_help(session, name):
+    root = ElementTree.parse(TOOL.with_name(f"suggest_metadata.{name}.pyt.xml")).getroot()
     shown = {entry.get("name"): entry for entry in root.iter("param")}
-    assert [(p.name, p.displayName, p.parameterType) for p in session.ps] == [
+    assert [(p.name, p.displayName, p.parameterType) for p in getattr(session.toolbox, name)().getParameterInfo()] == [
         (name, entry.get("displayname"), entry.get("type")) for name, entry in shown.items()]
     assert all(len(entry.findtext("dialogReference")) > 30 for entry in shown.values())
-    assert root.findtext("tool/summary") and root.findtext("tool/usage") and root.find("tool").get("name") == type(session.tool).__name__
+    assert root.findtext("tool/summary") and root.findtext("tool/usage") and root.find("tool").get("name") == name
 
 
 def test_shared_defaults_cannot_tick_a_field(session):
@@ -1150,3 +1151,168 @@ def test_a_default_for_the_bare_name_protects_a_field_with_its_table_before_it(s
     field = json.loads(session.profile.read_bytes())["layers"][0]["fields"][1]
     assert field["name"] == full and field["personal"]
     assert "Vexley" not in session.profile.read_text() + repr((vars(session.table.metadata), session.log))
+
+
+SECRET = "invented-secret-0123456789"
+
+
+@pytest.fixture
+def asked(session, monkeypatch):
+    """The second tool on the map of the session, with a service that answers from a list."""
+    tool = session.toolbox.SuggestMeanings()
+    ps = tool.getParameterInfo()
+    lookup = {p.name: p for p in ps}
+    for key, value in {"map": "Survey", "address": "https://example.com/v1", "model": "invented-1", "token": SECRET}.items():
+        lookup[key].value = value
+    sent = []
+
+    def ask(url, model, token, content, checkpoint):
+        sent.append((url, model, token, content))
+        return service.answer
+    monkeypatch.setattr(session.toolbox.ai, "ask", ask)
+    log = []
+    channel = Obj(**{key: log.append for key in ("addMessage", "addWarningMessage", "addErrorMessage")})
+    service = Obj(params=lookup, sent=sent, log=log, run=lambda: tool.execute(ps, channel), answer='{"1": "State of the gate"}',
+                  file=session.answers.with_suffix(".suggestions"), tool=tool, ps=ps)
+    return service
+
+
+def test_the_first_run_shows_the_exact_list_and_sends_nothing(session, asked):
+    asked.params["send"].value = True
+    asked.run()
+    assert not asked.sent and "Nothing was sent" in asked.log[1]
+    asked.run()
+    (url, model, token, content), = asked.sent
+    assert (url, model, token) == ("https://example.com/v1/chat/completions", "invented-1", SECRET)
+    assert content in asked.log and json.loads(content) == {
+        "table": "Sites", "fields": [{"id": "1", "name": "kind", "alias": "", "type": "String"}]}
+    everything = repr(asked.log) + "".join(f.read_text(encoding="utf-8") for f in asked.file.parent.iterdir())
+    assert SECRET not in everything and "example.com" not in everything
+    assert not vars(session.m.metadata) and session.selection == {2}
+
+
+@pytest.mark.parametrize("change", ["address", "model", "layer_names", "alias"])
+def test_the_tick_counts_only_for_the_list_that_was_shown(session, asked, change):
+    asked.run()
+    asked.params["send"].value = True
+    if change == "alias":
+        rename_alias(session, "Batch")
+    else:
+        asked.params[change].value = {"address": "https://example.org/v1", "model": "invented-2", "layer_names": False}[change]
+    asked.run()
+    assert not asked.sent and "not the one that you saw" in repr(asked.log)
+    asked.run()
+    assert len(asked.sent) == 1
+
+
+def suggest(asked):
+    asked.params["send"].value = True
+    asked.run()
+    asked.run()
+
+
+def test_a_suggestion_is_used_only_after_a_tick_and_keeps_its_origin(session, asked):
+    rename_alias(session, "Batch")
+    suggest(asked)
+    session.tool.updateParameters(session.ps)
+    assert session.params["ai_suggestions"].values == [["Sites", "kind", "State of the gate", False]]
+    restore(session)
+    session.run()
+    assert "State of the gate" not in session.answers.read_text() + session.profile.read_text() + session.table.metadata.description
+    session.params["ai_suggestions"].values = [["Sites", "kind", "State of the gate", True]]
+    for _ in range(2):
+        # The second run is from a form that was not refreshed.
+        session.run()
+        assert json.loads(session.answers.read_bytes())["fields"]["Sites/kind"]["meaning_en"] == "State of the gate"
+    session.tool.updateParameters(session.ps)
+    assert not session.params["ai_suggestions"].values and session.params["fields"].values[0][2] == "State of the gate"
+    restore(session)
+    session.run()
+    meaning = json.loads(session.profile.read_bytes())["layers"][0]["fields"][0]["meaning"]
+    assert meaning["text"] == "State of the gate" and meaning["basis"] == session.toolbox.ai.BASIS
+    assert "suggested by an AI model and accepted by the author" in session.table.metadata.description
+    # What the author accepted is not asked about again.
+    asked.log.clear()
+    with pytest.raises(RuntimeError, match="No field is left"):
+        asked.run()
+
+
+def restore(session):
+    for key, value in {"owner": "Asset office", "purpose_en": "Document inspections.", "title_en": "Inspection sites",
+                       "classification": "Public", "update_frequency": "Monthly", "topic_category": "location", "licence_id": "CC0-1.0"}.items():
+        session.params[key].value = value
+
+
+def test_an_accepted_suggestion_cannot_open_the_values(session, asked):
+    rename_alias(session, "Batch")
+    asked.answer = '{"1": "Building type"}'
+    suggest(asked)
+    session.params["ai_suggestions"].values = [["Sites", "kind", "Building type", True]]
+    session.run()
+    assert "Open" not in session.profile.read_text() + session.table.metadata.description
+
+
+def test_a_suggestion_about_a_person_hides_the_field(session, asked):
+    asked.answer = '{"1": "Name of the site owner"}'
+    suggest(asked)
+    session.params["ai_suggestions"].values = [["Sites", "kind", "Name of the site owner", True]]
+    session.run()
+    assert json.loads(session.profile.read_bytes())["layers"][0]["fields"][0]["personal"]
+
+
+def test_the_meaning_of_the_author_wins(session, asked):
+    suggest(asked)
+    session.params["fields"].values = [["Sites", "kind", "Phase of the work"]]
+    session.params["ai_suggestions"].values = [["Sites", "kind", "State of the gate", True]]
+    session.run()
+    assert json.loads(session.answers.read_bytes())["fields"]["Sites/kind"]["meaning_en"] == "Phase of the work"
+
+
+@pytest.mark.parametrize("case", ["alias", "text"])
+def test_a_suggestion_that_no_longer_fits_stops_the_run(session, asked, case):
+    suggest(asked)
+    session.params["ai_suggestions"].values = [["Sites", "kind", "State of the gate" if case == "alias" else "Another text", True]]
+    if case == "alias":
+        rename_alias(session, "Batch")
+    with pytest.raises(RuntimeError, match="no longer fits"):
+        session.run()
+    assert not session.answers.exists()
+
+
+@pytest.mark.parametrize("case", ["answer", "cancel", "foreign file", "token", "address"])
+def test_a_failed_run_changes_no_file(session, asked, case):
+    suggest(asked)
+    before = asked.file.read_bytes()
+    asked.answer = '{"1": "Another meaning of it"}'
+    if case == "answer":
+        asked.answer = "I cannot help with " + SECRET
+    elif case == "foreign file":
+        before = b"my notes"
+        asked.file.write_bytes(before)
+    elif case == "token":
+        asked.params["token"].value = SECRET + "\nX: 1"
+    elif case == "address":
+        asked.params["address"].value = "http://example.com/v1"
+    if case == "cancel":
+        session.toolbox.ai.ask = lambda *args: setattr(session.arcpy.env, "isCancelled", True) or args[-1]()
+        asked.run()
+    else:
+        with pytest.raises(RuntimeError, match="No suggestion was saved"):
+            asked.run()
+    assert asked.file.read_bytes() == before and SECRET not in repr(asked.log)
+    assert [f.name for f in asked.file.parent.iterdir()] == [asked.file.name]
+
+
+def test_shared_and_personal_meanings_are_not_sent(session, asked):
+    session.toolbox.ORG_DEFAULTS.write_text(json.dumps({"fields": {"kind": {"meaning_en": "Phase of the work"}}}))
+    with pytest.raises(RuntimeError, match="No field is left"):
+        asked.run()
+
+
+def test_the_first_tool_never_loads_the_network(session, asked, monkeypatch):
+    suggest(asked)
+    monkeypatch.setattr(session.toolbox.ai, "_post", lambda *_: pytest.fail("contacted a service"))
+    monkeypatch.setattr(session.toolbox.ai, "ask", lambda *_: pytest.fail("contacted a service"))
+    session.tool.updateParameters(session.ps)
+    restore(session)
+    session.run()

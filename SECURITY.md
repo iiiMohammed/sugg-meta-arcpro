@@ -7,8 +7,16 @@ Maintainers keep known gaps private until they are fixed.
 
 ## What must always be true
 
-- The toolbox itself contacts nothing: only ArcGIS Pro reads the sources already in the map, over the connections they have.
+- **Suggest Metadata** contacts nothing: only ArcGIS Pro reads the sources already in the map, over the connections they have.
   It asks for no credentials, publishes nothing and sends nothing to a model or another service.
+- **Suggest Meanings with AI** is the only part that can contact a service, and nobody has to use it. It sends only after the
+  author has seen the exact text and ticked it, and the tick lapses when the text, the address or the model changes. It sends the
+  name of the layer, unless the author clears that box, and the name, alias and type of fields. It never sends a value, range, count, code list,
+  definition, path or answer of the form, nor a field that is flagged as personal or has a meaning written by a person.
+- The token goes only to the address that the author typed, over `https` or to the same computer. Redirects are not followed.
+  The tool writes it to no file and no message, and an error never repeats what the service answered.
+- An answer of a model is a suggestion for a meaning and nothing else. It is checked like text that the author types, used only after a tick, and never
+  opens the values of a field. The profile names it as the origin.
 - Source rows are never modified.
 - A field flagged as personal keeps its counts and field information, and none of its values: not in the metadata, the
   profile, the warnings or the logs. When its name is that of an identifier, the scan compares its values in memory to say
@@ -40,6 +48,8 @@ Maintainers keep known gaps private until they are fixed.
   JSON files and the project before you share them.
 - A field definition from the metadata of a source is copied into the output. The tool refuses one in which it
   recognizes personal data, but it can miss some.
+- The optional tool leaves out a name or alias in which it recognizes something private. It can miss some, so read the list before
+  you tick it. The chosen service can keep what it receives.
 - An alias in another script, such as Arabic, is copied into the description, except for a personal field. The same checks
   apply, with the same limit.
 - The saved files and the project can hold confidential information even when no field is personal.
@@ -50,5 +60,5 @@ Maintainers keep known gaps private until they are fixed.
 
 ## Changes that need extra care
 
-The rules that flag personal fields, anything that writes a value into text, how the files are replaced, and the list of
+What the optional tool sends and where it sends it, the rules that flag personal fields, anything that writes a value into text, how the files are replaced, and the list of
 files that go into a package ([release verification](docs/release.md)).

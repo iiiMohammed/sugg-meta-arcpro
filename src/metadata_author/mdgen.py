@@ -1036,6 +1036,7 @@ _HEAD_STYLE = ' style="padding:6px 16px 6px 0;border-bottom:2px solid #444;text-
 _CELL_STYLE = ' style="padding:6px 16px 6px 0;border-bottom:1px solid #d9d9d9" valign="top"'
 _ORIGINS = {
     "author": "were written by the author", "shared defaults": "come from the shared defaults",
+    "AI suggestion, accepted by the author": "were suggested by an AI model and accepted by the author",
     "other map": "come from another map", "data source": "come from the field aliases",
     fieldrules.SOURCE: "come from the metadata of the source",
     "name rule": "were suggested from the field names", context.VALUES: "were suggested from the names and values",
@@ -1996,7 +1997,8 @@ def _override(answers, layer_name, field):
 def meaning_basis(answer, layer_name, field):
     author = (_override(answer, layer_name, field).get("meaning_en") or "").strip()
     if author and not looks_personal(author) and not non_english_script(author):
-        return author, "author"
+        # The form marks a field with the suggestion that it offered.
+        return author, "AI suggestion, accepted by the author" if author == field.get("_ai") else "author"
     proposal = field.get("suggested", {})
     if proposal.get("meaning"):
         return proposal["meaning"], proposal["basis"]

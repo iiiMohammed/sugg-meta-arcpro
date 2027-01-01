@@ -71,7 +71,9 @@ _LINKING = frozenset("name of the owning for data feature".split())
 # These say that a row is about a person or about something that a person did.
 _ONLY_PEOPLE = frozenset("by gender marital nationality religion salary sex".split())
 # These meanings were written for a field with the same name in another map.
-_BORROWED = ("other map", "shared defaults")
+BORROWED = ("other map", "shared defaults")
+# None of these can open the values of a field. A model decides nothing about values, also when the author accepts its words.
+_BORROWED = (*BORROWED, "AI suggestion, accepted by the author")
 # Someone wrote these meanings. The others come from the name and the alias.
 _TOLD = (*_BORROWED, "author", "source metadata")
 
