@@ -138,7 +138,7 @@ def test_the_list_leaves_out_private_names_and_the_place_of_the_data():
     "Date of the visit " * 10, "Telephone is +966500000000", "me@example.com of the visit", "token=abc of the visit", "\u062a\u0627\u0631\u064a\u062e",
     "Name of the " + TOKEN, "Fecha de la visita del inspector", "**Date** of the visit", "Date\u202e of the visit",
     "Details of the visit at bit.ly/abc", "The path is D:/data/roads", "See evil.io/login for the date of the visit",
-    "State of the gate &lt;b&gt;", "Fecha visita"])
+    "State of the gate &lt;b&gt;", "Fecha visita", "FECHA DE LA VISITA", "AHMED ALI", "123", "???", "AADT"])
 def test_dropped_answers(text):
     assert ai.meaning(text, TOKEN) == ""
 
@@ -157,7 +157,7 @@ def test_only_fields_that_were_sent_count(wrap):
     assert ai.read_answer(text, {"1": "dt", "2": "x", "3": "y"}) == {"dt": "Date of the visit"}
 
 
-@pytest.mark.parametrize("text", ["", "no", "{", "}{", '{"1": }', "[1]"])
+@pytest.mark.parametrize("text", ["", "no", "{", "}{", '{"1": }', "[1]", '{"error": "unable to answer"}'])
 def test_an_answer_without_a_list_fails(text):
     with pytest.raises(ai.Failed):
         ai.read_answer(text, {"1": "dt"})
@@ -184,14 +184,14 @@ def test_the_source_is_taken_out_of_the_name_of_a_layer(layer, title):
     ('gisdb."CORP\\invented".Roads.STATUS', 'gisdb."CORP\\invented".Roads.STATUS', ""), ("gisprod.dbo.Roads 2024.STATUS", "gisprod.dbo.Roads 2024.STATUS", ""),
     ("gisdb.dbo.Roads.STATUS", "State", "State"), ("STATUS", "State\u202e of it", "State of it"), ("STATUS", "Length/Width", "Length/Width"),
     ("STATUS", "Scale 1:5000", "Scale 1:5000"), ("STATUS", "Min.temperature", "Min.temperature"), ("STATUS", "EPSG:4326", "EPSG:4326"),
-    ("STATUS", "Value /km/", "Value /km/"), ("STATUS", "State\U000e0061\u200b", "State")])
+    ("STATUS", "Value /km/", "Value /km/"), ("STATUS", "Avg.speed/day", "Avg.speed/day"), ("STATUS", "Width [m]. Mean", "Width [m]. Mean"), ("STATUS", "Q1:25", "Q1:25"), ("STATUS", "State\U000e0061\u200b", "State")])
 def test_the_source_is_taken_out_of_the_name_of_a_field(name, alias, shown):
     content, known = ai.table("Roads", [(name, alias, "String")], 1)
     assert json.loads(content)["fields"] == [{"id": "1", "name": "STATUS", "alias": shown, "type": "String"}] and known == {"1": name}
 
 
 @pytest.mark.parametrize("alias", ["from D:/projects/roads", "see D:\\data\\roads", "/mnt/gisdata/roads", "Status on SERVER1\\GIS", "Server=s1;Database=gis",
-                                   "AccountKey=abc", "localhost:5432", "me\u200b@example.com", "fe80:0:0:1::2"])
+                                   "AccountKey=abc", "localhost:5432", "me\u200b@example.com", "me\u034f@example.com", "fe80:0:0:1::2"])
 def test_an_alias_with_a_place_or_a_key_leaves_its_field_out(alias):
     assert ai.table("Roads", [("STATUS", alias, "String")], 1) is None
 

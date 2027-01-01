@@ -436,9 +436,11 @@ def _accept(params, answers, offered, saved):
     """
     accepted = saved.get("ai_meanings", {})
     rows = params["ai_suggestions"].values or []
-    # The form lists a suggestion until the author explains the field. Without a row, the form got the same text from an accepted one.
+    written = {key for key, entry in saved.get("fields", {}).items() if entry["meaning_en"]}
+    # The form lists a suggestion until the field has a meaning. Without a row and without saved answers that say so,
+    # the answers were removed under an open form, and the text came from an accepted suggestion.
     listed = {layer + "/" + field for layer, field, *_ in rows}
-    taken = {**{key: text for key, text in offered.items() if key not in listed}, **accepted}
+    taken = {**{key: text for key, text in offered.items() if key not in listed | written}, **accepted}
     for layer, field, text in params["fields"].values or []:
         # A shared default can say the same now. What the author accepted for this map stays in its answers.
         if text and accepted.get(layer + "/" + field) == text:
@@ -450,8 +452,7 @@ def _accept(params, answers, offered, saved):
         if offered.get(key) != text:
             raise _Problem("Refresh the field tables. An AI suggestion no longer fits its field.")
         entry = answers["fields"].setdefault(key, {"meaning_en": "", "unit": ""})
-        written = saved.get("fields", {}).get(key, {}).get("meaning_en")
-        if not entry["meaning_en"] and written and written != text:
+        if not entry["meaning_en"] and key in written and saved["fields"][key]["meaning_en"] != text:
             raise _Problem("Refresh the field tables. A field with a ticked suggestion has a newer meaning in the saved answers.")
         entry["meaning_en"] = entry["meaning_en"] or _text(text)
         taken[key] = text

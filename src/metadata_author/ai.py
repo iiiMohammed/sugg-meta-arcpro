@@ -39,14 +39,14 @@ class Failed(Refused):
 
 
 # An enterprise source writes its database, owner and table before the name, such as gisdb."CORP\\user".Roads.
-_QUOTED = re.compile(r'(?:"[^"]*"|\[[^\]]*\])\.+')
+_QUOTED = re.compile(r'(?:"[^"]*"|\[[^\]]*\])\.+(?=[\w"\[])')
 _PART = r"(?=[\w$#@-]*[^\W\d])[\w$#@-]+\.{1,2}"
 _QUALIFIER = re.compile(rf"(?<![\w.$#@-]){_PART}(?:{_PART})+(?=\w)")
 # With one dot it can also be Min.temperature or St.Louis parks, so only the whole name of a layer counts, without a space.
 _SHORT_QUALIFIER = re.compile(rf"^{_PART}(?=[^\W\d]\S*$)")
 _FILE = re.compile(r"\.(?:csv|txt|xlsx?|dbf|shp|(?:geo)?json|km[lz]|gpkg)$", re.IGNORECASE)
 _PLACE = re.compile(
-    r"://|\\\\|[^\W\d][\w-]*\\\w|\b[a-z]:[\\/]|(?:^|\s)~?/\w+/\w|\d{1,3}(?:\.\d{1,3}){3}|(?:[\da-f]{0,4}:){3,}|\b(?:localhost|[a-z][\w-]*[\d.][\w.-]*):\d{2,5}\b|\bwww\.|\b[\w-]+\.[a-z]{2,}/"
+    r"://|\\\\|[^\W\d][\w-]*\\\w|\b[a-z]:[\\/]|(?:^|\s)~?/\w+/\w|\d{1,3}(?:\.\d{1,3}){3}|(?:[\da-f]{0,4}:){3,}|\b(?:localhost|[a-z][\w-]*[\d.][\w.-]*):\d{4,5}\b|\bwww\."
     r"|\.(?:com|net|org|gov|edu|local|lan|internal|sde|gdb|mdb)\b"
     r"|\b(?:server|database|data source|initial catalog|user id|uid|\w*(?:account|access)key)\s*=", re.IGNORECASE)
 
@@ -55,9 +55,12 @@ def _private(text):
     return bool(mdgen.looks_personal(text) or mdgen.CREDENTIAL.search(text) or _PLACE.search(text))
 
 
+_HIDDEN = re.compile("[\u034f\u115f\u1160\u2800\u3164\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+
+
 def _plain(text):
     # Without the characters that do not show on the screen or turn the text around, because the author must see what is sent.
-    return "".join(char for char in " ".join(str(text or "").split()) if not unicodedata.category(char).startswith("C"))
+    return "".join(char for char in " ".join(str(text or "").split()) if not unicodedata.category(char).startswith("C") and not _HIDDEN.match(char))
 
 
 def _title(layer):
@@ -246,7 +249,8 @@ _SAYS_NOTHING = frozenset("unknown unclear none empty null unsure undefined".spl
 
 def _reads_as_english(text):
     """Half of the words are enough, and capitals such as AADT do not count, because a short phrase can hold a technical word."""
-    return mdgen.context.reads_as_english(re.sub(r"\b[A-Z][A-Z0-9:.]+\b", " ", text) + " the")
+    rest = re.sub(r"\b[A-Z][A-Z0-9:.]+\b", " ", text)
+    return any(map(mdgen.context.reads_as_english, re.findall(r"[^\W\d_]{2,}", rest))) and mdgen.context.reads_as_english(rest + " the")
 
 
 def meaning(text, token=""):
@@ -255,7 +259,7 @@ def meaning(text, token=""):
         return ""
     text = text.strip()
     text = text[:-1] if re.fullmatch(r"[^.]*[^\W_]\.", text) else text
-    if (not 2 < len(text) <= MOST_LETTERS or not text.isprintable() or re.search(r"[<>{}|\\`*#=~^]|\]\(|&#?\w+;|://|\bwww\.", text)
+    if (not 2 < len(text) <= MOST_LETTERS or not text.isprintable() or re.search(r"[<>{}|\\`*#=~^]|\]\(|&#?\w+;|://|\bwww\.|\b[\w-]+\.[a-z]{2,}/", text)
             or text.casefold() in _SAYS_NOTHING or token and token in text
             or _private(text) or mdgen.non_english_script(text) or not _reads_as_english(text)):
         return ""
@@ -271,6 +275,8 @@ def read_answer(text, known, token=""):
         answer = json.loads(text[text.index("{"):text.rindex("}") + 1])
     except (ValueError, RecursionError):
         raise Failed("The model did not answer with a list of meanings. Try again or choose another model.") from None
+    if not known.keys() & answer.keys():
+        raise Failed("The model answered about none of the fields. Try again or choose another model.")
     found = {name: meaning(answer.get(key), token) for key, name in known.items()}
     return {name: text for name, text in found.items() if text}
 

@@ -1268,8 +1268,11 @@ def test_a_meaning_typed_by_the_author_is_the_authors_own(session, asked):
     session.tool.updateParameters(session.ps)
     restore(session)
     session.params["fields"].values = [["Sites", "kind", "State of the gate"]]
-    session.run()
-    assert json.loads(session.profile.read_bytes())["layers"][0]["fields"][0]["meaning"]["basis"] == "author"
+    for _ in range(2):
+        session.run()
+        assert origin(session)["basis"] == "author"
+        session.tool.updateParameters(session.ps)
+        restore(session)
 
 
 @pytest.mark.parametrize("content", ['["suggestions"]', '"my suggestions"', '{"suggestions": {"note": "one"}}'])
