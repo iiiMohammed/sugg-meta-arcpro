@@ -1987,7 +1987,7 @@ def suggest_fields(layers, inherited=None, keep=False, shown=None, answers=None)
             if not field.get("personal") and _outside_domain(layer, field):
                 field["_outside"] = True
         exposure.withhold(layer, lambda field, name=layer["name"]: meaning_basis(answers or {}, name, field),
-                          (shown or {}).get(layer["name"]))
+                          (shown or {}).get(layer["name"]), lambda field, name=layer["name"]: meaning_basis({}, name, field))
     return layers
 
 

@@ -137,13 +137,15 @@ def test_the_list_leaves_out_private_names_and_the_place_of_the_data():
     "", None, 7, ["Date of the visit"], "ok", "unknown", "N/A", "Date\nof the visit", "Date of <b>visit</b>", "See https://example.com for the date",
     "Date of the visit " * 10, "Telephone is +966500000000", "me@example.com of the visit", "token=abc of the visit", "\u062a\u0627\u0631\u064a\u062e",
     "Name of the " + TOKEN, "Fecha de la visita del inspector", "**Date** of the visit", "Date\u202e of the visit",
-    "Details of the visit at bit.ly/abc", "The path is D:/data/roads", "See evil.io/login for the date of the visit"])
+    "Details of the visit at bit.ly/abc", "The path is D:/data/roads", "See evil.io/login for the date of the visit",
+    "State of the gate &lt;b&gt;", "Fecha visita"])
 def test_dropped_answers(text):
     assert ai.meaning(text, TOKEN) == ""
 
 
 @pytest.mark.parametrize("text, shown", [("date of the visit.", "Date of the visit"), ("Area of the parcel in square metres (m\u00b2)", None),
-                                         ("Whether the road is paved, yes or no", None), ("Height above sea level", None)])
+                                         ("Whether the road is paved, yes or no", None), ("Height above sea level", None), ("pH value of the water", None), ("AADT count", None), ("Gregorian year", None),
+    ("Length of the road segment [m]", None), ("Population per sq. km", None), ("Longitude in EPSG:4326", None)])
 def test_kept_answers(text, shown):
     assert ai.meaning(text, TOKEN) == (shown or text)
     assert ai.meaning(shown or text) == (shown or text)
@@ -172,7 +174,8 @@ def test_a_changed_file_can_only_lose_entries(tmp_path, content):
     ("gisprod.dbo.Roads 2024", "Roads 2024"), ("gisdb.owner.Roads-2024", "Roads-2024"), ("gisprod.dbo.Roads (copy)", "Roads (copy)"),
     ("2024db.dbo.Roads", "Roads"), ("Roads (gisprod.dbo.Roads)", "Roads (Roads)"), ('gisdb."CORP\\invented".Roads', "Roads"), ("gisdb.sde.Roads", "Roads"),
     ("Area\\gisdb.dbo.Roads", "Roads"), ("Roads.shp", "Roads"), ("Roads 1.5 km", "Roads 1.5 km"), ("Roads 31.12.2025", "Roads 31.12.2025"),
-    ("St. Louis", "St. Louis"), ("D:/work/Roads", "Table 1"), ("Roads on server1:5432", "Table 1")])
+    ("St. Louis", "St. Louis"), ("[gisdb].[dbo].[Roads]", "[Roads]"), ("gisdb..Roads", "Roads"), ("St.Louis parks", "St.Louis parks"), ("Roads:10", "Roads:10"),
+    ("D:/work/Roads", "Table 1"), ("Roads on server1:5432", "Table 1")])
 def test_the_source_is_taken_out_of_the_name_of_a_layer(layer, title):
     assert json.loads(ai.table(layer, [("d", "", "String")], 1)[0])["table"] == title
 
@@ -180,14 +183,15 @@ def test_the_source_is_taken_out_of_the_name_of_a_layer(layer, title):
 @pytest.mark.parametrize("name, alias, shown", [
     ('gisdb."CORP\\invented".Roads.STATUS', 'gisdb."CORP\\invented".Roads.STATUS', ""), ("gisprod.dbo.Roads 2024.STATUS", "gisprod.dbo.Roads 2024.STATUS", ""),
     ("gisdb.dbo.Roads.STATUS", "State", "State"), ("STATUS", "State\u202e of it", "State of it"), ("STATUS", "Length/Width", "Length/Width"),
-    ("STATUS", "Scale 1:5000", "Scale 1:5000")])
+    ("STATUS", "Scale 1:5000", "Scale 1:5000"), ("STATUS", "Min.temperature", "Min.temperature"), ("STATUS", "EPSG:4326", "EPSG:4326"),
+    ("STATUS", "Value /km/", "Value /km/"), ("STATUS", "State\U000e0061\u200b", "State")])
 def test_the_source_is_taken_out_of_the_name_of_a_field(name, alias, shown):
     content, known = ai.table("Roads", [(name, alias, "String")], 1)
     assert json.loads(content)["fields"] == [{"id": "1", "name": "STATUS", "alias": shown, "type": "String"}] and known == {"1": name}
 
 
 @pytest.mark.parametrize("alias", ["from D:/projects/roads", "see D:\\data\\roads", "/mnt/gisdata/roads", "Status on SERVER1\\GIS", "Server=s1;Database=gis",
-                                   "AccountKey=abc", "localhost:5432", "fe80:0:0:1::2"])
+                                   "AccountKey=abc", "localhost:5432", "me\u200b@example.com", "fe80:0:0:1::2"])
 def test_an_alias_with_a_place_or_a_key_leaves_its_field_out(alias):
     assert ai.table("Roads", [("STATUS", alias, "String")], 1) is None
 
@@ -209,3 +213,10 @@ def test_another_person_has_not_seen_the_list(monkeypatch):
     assert first == ai.digest("u", "m", ["t"])
     monkeypatch.setenv("USERNAME", "invented")
     assert first != ai.digest("u", "m", ["t"])
+
+
+def test_names_of_models():
+    for text in ("Meta Llama 3.1", "gpt-4o[1m]", "~openai/gpt", "org/model:tag"):
+        assert ai.model_name(f" {text} ", TOKEN) == text
+    with pytest.raises(ai.Refused):
+        ai.model_name("two\nlines")

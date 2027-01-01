@@ -8,6 +8,7 @@ import re
 import socket
 import threading
 import time
+import unicodedata
 from urllib.parse import urlsplit
 
 from . import mdgen
@@ -38,14 +39,14 @@ class Failed(Refused):
 
 
 # An enterprise source writes its database, owner and table before the name, such as gisdb."CORP\\user".Roads.
-_QUOTED = re.compile(r'"[^"]*"\.')
-_PART = r"(?=[\w$#@-]*[^\W\d])[\w$#@-]+\."
-_QUALIFIER = re.compile(rf"(?<![\w.$#@-]){_PART}(?:{_PART})+(?=\w)|^{_PART}(?=[^\W\d])")
+_QUOTED = re.compile(r'(?:"[^"]*"|\[[^\]]*\])\.+')
+_PART = r"(?=[\w$#@-]*[^\W\d])[\w$#@-]+\.{1,2}"
+_QUALIFIER = re.compile(rf"(?<![\w.$#@-]){_PART}(?:{_PART})+(?=\w)")
+# With one dot it can also be Min.temperature or St.Louis parks, so only the whole name of a layer counts, without a space.
+_SHORT_QUALIFIER = re.compile(rf"^{_PART}(?=[^\W\d]\S*$)")
 _FILE = re.compile(r"\.(?:csv|txt|xlsx?|dbf|shp|(?:geo)?json|km[lz]|gpkg)$", re.IGNORECASE)
-# These turn the text around on the screen, so that the author would see another list.
-_TURNS = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 _PLACE = re.compile(
-    r"://|\\|\b[a-z]:/|(?:^|\s)~?/\w+/|\d{1,3}(?:\.\d{1,3}){3}|(?:[\da-f]{0,4}:){3,}|\b[a-z][\w.-]*:\d{2,5}\b|\bwww\.|\b[\w-]+\.[a-z]{2,}/"
+    r"://|\\\\|[^\W\d][\w-]*\\\w|\b[a-z]:[\\/]|(?:^|\s)~?/\w+/\w|\d{1,3}(?:\.\d{1,3}){3}|(?:[\da-f]{0,4}:){3,}|\b(?:localhost|[a-z][\w-]*[\d.][\w.-]*):\d{2,5}\b|\bwww\.|\b[\w-]+\.[a-z]{2,}/"
     r"|\.(?:com|net|org|gov|edu|local|lan|internal|sde|gdb|mdb)\b"
     r"|\b(?:server|database|data source|initial catalog|user id|uid|\w*(?:account|access)key)\s*=", re.IGNORECASE)
 
@@ -55,13 +56,14 @@ def _private(text):
 
 
 def _plain(text):
-    return " ".join(_TURNS.sub("", str(text or "")).split())
+    # Without the characters that do not show on the screen or turn the text around, because the author must see what is sent.
+    return "".join(char for char in " ".join(str(text or "").split()) if not unicodedata.category(char).startswith("C"))
 
 
 def _title(layer):
     """Return the name of a layer without its groups and without the place of its source."""
     title = _QUOTED.sub("", _plain(layer)).rpartition("\\")[2]
-    return _QUALIFIER.sub("", _FILE.sub("", title)).strip()
+    return _SHORT_QUALIFIER.sub("", _QUALIFIER.sub("", _FILE.sub("", title))).strip()
 
 
 def table(layer, fields, number, named=True):
@@ -110,7 +112,7 @@ def model_name(text, token=""):
     text = (text or "").strip()
     if text and (text == token or text.startswith("sk-")):
         raise Refused("This looks like a token. Enter the name of the model here.")
-    if not re.fullmatch(r"[\w./:@+-]{1,200}", text, re.ASCII) or mdgen.CREDENTIAL.search(text):
+    if not re.fullmatch(r"[\x20-\x7e]{1,200}", text) or mdgen.CREDENTIAL.search(text):
         raise Refused("Enter the name of the model as the service writes it.")
     return text
 
@@ -242,17 +244,23 @@ def ask(url, model, token, content, checkpoint=lambda: None):
 _SAYS_NOTHING = frozenset("unknown unclear none empty null unsure undefined".split()) | {"n/a", "not sure", "not clear", "no meaning"}
 
 
+def _reads_as_english(text):
+    """Half of the words are enough, and capitals such as AADT do not count, because a short phrase can hold a technical word."""
+    return mdgen.context.reads_as_english(re.sub(r"\b[A-Z][A-Z0-9:.]+\b", " ", text) + " the")
+
+
 def meaning(text, token=""):
     """Return one short line of English, or nothing."""
     if not isinstance(text, str):
         return ""
     text = text.strip()
     text = text[:-1] if re.fullmatch(r"[^.]*[^\W_]\.", text) else text
-    if (not 2 < len(text) <= MOST_LETTERS or not text.isprintable() or re.search(r"[<>{}\[\]|\\`*#=~^]|://|\bwww\.", text)
+    if (not 2 < len(text) <= MOST_LETTERS or not text.isprintable() or re.search(r"[<>{}|\\`*#=~^]|\]\(|&#?\w+;|://|\bwww\.", text)
             or text.casefold() in _SAYS_NOTHING or token and token in text
-            or _private(text) or mdgen.non_english_script(text) or not mdgen.context.reads_as_english(text)):
+            or _private(text) or mdgen.non_english_script(text) or not _reads_as_english(text)):
         return ""
-    return text[0].upper() + text[1:]
+    # The first letter of pH stays small.
+    return text if text[1].isupper() else text[0].upper() + text[1:]
 
 
 def read_answer(text, known, token=""):

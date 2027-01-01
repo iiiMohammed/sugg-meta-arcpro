@@ -298,7 +298,10 @@ def _load(path):
         if other == path or filename.endswith(".profile.json") or filename == "defaults.json":
             continue
         try:
-            entries = _read(other)["fields"]
+            doc = _read(other)
+            # A suggestion was accepted for one map only.
+            accepted = doc.get("ai_meanings", {})
+            entries = {key: entry for key, entry in doc["fields"].items() if entry["meaning_en"] != accepted.get(key)}
         except _Problem:
             continue
         for full_name, entry in entries.items():
@@ -426,19 +429,30 @@ def _offers(proposals, offered, written):
             and offered[key].casefold() != proposal["meaning_en"].casefold()]
 
 
-def _accept(params, answers, offered, accepted):
+def _accept(params, answers, offered, saved):
     """Take the suggestions that the author ticked, and record their origin. A meaning that the author typed stays.
 
-    accepted holds the texts from earlier runs. Each one counts until the author rewrites it.
+    saved holds the answers of the last run. A text that was accepted then counts until the author rewrites it.
     """
-    taken = dict(accepted)
-    for layer, field, text, ticked in params["ai_suggestions"].values or []:
+    accepted = saved.get("ai_meanings", {})
+    rows = params["ai_suggestions"].values or []
+    # The form lists a suggestion until the author explains the field. Without a row, the form got the same text from an accepted one.
+    listed = {layer + "/" + field for layer, field, *_ in rows}
+    taken = {**{key: text for key, text in offered.items() if key not in listed}, **accepted}
+    for layer, field, text in params["fields"].values or []:
+        # A shared default can say the same now. What the author accepted for this map stays in its answers.
+        if text and accepted.get(layer + "/" + field) == text:
+            answers["fields"].setdefault(layer + "/" + field, {"meaning_en": "", "unit": ""})["meaning_en"] = text
+    for layer, field, text, ticked in rows:
         if ticked not in (True, "true", "True"):
             continue
         key = layer + "/" + field
         if offered.get(key) != text:
             raise _Problem("Refresh the field tables. An AI suggestion no longer fits its field.")
         entry = answers["fields"].setdefault(key, {"meaning_en": "", "unit": ""})
+        written = saved.get("fields", {}).get(key, {}).get("meaning_en")
+        if not entry["meaning_en"] and written and written != text:
+            raise _Problem("Refresh the field tables. A field with a ticked suggestion has a newer meaning in the saved answers.")
         entry["meaning_en"] = entry["meaning_en"] or _text(text)
         taken[key] = text
     taken = {key: text for key, text in taken.items() if answers["fields"].get(key, {}).get("meaning_en") == text}
@@ -466,7 +480,7 @@ def _rows(proposals, saved):
     return meanings, units
 
 
-def _answers(params, proposals, offered=None, accepted=None):
+def _answers(params, proposals, offered=None, saved=None):
     raw = {key: params[key].valueAsText or "" for key in (*_LABELS, *_STANDARD_LABELS)}
     raw["ai_use"] = raw["ai_use"] or mdgen.AI_USE_DEFAULT
     answers = {k: v for k, v in _validate(raw).items() if k == "fields" or v}
@@ -485,7 +499,7 @@ def _answers(params, proposals, offered=None, accepted=None):
             value = _text(value or "")
             if value and value != proposals[key][k]:
                 answers["fields"].setdefault(layer + "/" + field, {"meaning_en": "", "unit": ""})[k] = value
-    _accept(params, answers, offered or {}, accepted or {})
+    _accept(params, answers, offered or {}, saved or {})
     for (layer, field), proposal in proposals.items():
         key = layer + "/" + field
         edit = answers["fields"].get(key, {})
@@ -959,7 +973,7 @@ class SuggestMetadata:
                         messages.addWarningMessage("Confirm table selections before editing other records.")
                     proposals = _proposals(items, glossary)
                     offered = _offered(proposals, files[0])
-                    answers, sensitive = _answers(params, proposals, offered, saved.get("ai_meanings"))
+                    answers, sensitive = _answers(params, proposals, offered, saved)
                     ticks = _shown(params, proposals, sensitive)
                     if ticks:
                         answers["shown_values"] = ticks
@@ -1026,12 +1040,14 @@ class SuggestMetadata:
             raise arcpy.ExecuteError(detail) from None
 
 
-def _found_personal(last):
+def _found_personal(path):
     """List the fields that the last run flagged as personal, also from their values."""
-    try:
-        return {(layer["name"], field["name"]) for layer in json.loads(last)["layers"] for field in layer["fields"] if field.get("personal") is not False}
-    except (ValueError, LookupError, TypeError, AttributeError, RecursionError):
+    if not path.exists():
         return set()
+    try:
+        return {(layer["name"], field["name"]) for layer in json.loads(_last_run(path))["layers"] for field in layer["fields"] if field.get("personal") is not False}
+    except (ValueError, LookupError, TypeError, AttributeError, RecursionError):
+        raise _Problem("The saved profile cannot be read, and it says which fields are personal. Run Suggest Metadata first.") from None
 
 
 def _to_send(items, proposals, written, named, personal=frozenset()):
@@ -1111,7 +1127,7 @@ class SuggestMeanings:
                     items = _sources(m, tables)
                     proposals = _proposals(items, glossary)
                 listing, left = _to_send(items, proposals, defaults["fields"], bool(params["layer_names"].value),
-                                         _found_personal(_last_run(files[1])))
+                                         _found_personal(files[1]))
                 if left:
                     messages.addMessage(f"Left out: {left} fields that are personal, have a meaning from a person, or hold something private in the name or alias.")
                 if not listing:

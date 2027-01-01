@@ -201,17 +201,22 @@ def ticket(field):
     return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
-def withhold(layer, meaning_of, allowed=None):
+def withhold(layer, meaning_of, allowed=None, rule_of=None):
     """Take the values out of every field that is not known to be harmless.
 
     meaning_of returns the final meaning of a field and where it comes from.
     allowed maps field names to the ticket of a tick that the author gave.
+    rule_of returns what the rules alone say. A model cannot hide that a table is about people.
     """
     allowed = allowed or {}
+
+    def about_someone(field):
+        text, basis = meaning_of(field)
+        return _shows_person(field, text, basis) or basis == AI_BASIS and rule_of is not None and _shows_person(field, *rule_of(field))
     # A join puts the name of its table before each field, as in Employees.STATUS.
     tables = {layer["name"].rpartition("\\")[2], *(field["name"].rpartition(".")[0] for field in layer["fields"])}
     # A number that looks like the number of a person closes the fields beside it too.
-    about_people = layer.get("_personal_number") or any(field.get("_lookalike") for field in layer["fields"]) or any(map(_is_for_people, tables)) or any(_shows_person(field, *meaning_of(field)) for field in layer["fields"])
+    about_people = layer.get("_personal_number") or any(field.get("_lookalike") for field in layer["fields"]) or any(map(_is_for_people, tables)) or any(map(about_someone, layer["fields"]))
     for field in layer["fields"]:
         field.pop("_refused", None)
     for field in layer["fields"]:

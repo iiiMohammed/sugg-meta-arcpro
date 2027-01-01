@@ -1265,6 +1265,8 @@ def test_an_accepted_suggestion_cannot_open_the_values(session, asked):
 
 def test_a_meaning_typed_by_the_author_is_the_authors_own(session, asked):
     suggest(asked)
+    session.tool.updateParameters(session.ps)
+    restore(session)
     session.params["fields"].values = [["Sites", "kind", "State of the gate"]]
     session.run()
     assert json.loads(session.profile.read_bytes())["layers"][0]["fields"][0]["meaning"]["basis"] == "author"
@@ -1352,3 +1354,71 @@ def test_the_first_tool_never_loads_the_network(session, asked, monkeypatch):
     session.tool.updateParameters(session.ps)
     restore(session)
     session.run()
+
+
+def accept(session, asked):
+    suggest(asked)
+    session.params["ai_suggestions"].values = [["Sites", "kind", "State of the gate", True]]
+    session.run()
+    session.tool.updateParameters(session.ps)
+    restore(session)
+
+
+def origin(session):
+    return json.loads(session.profile.read_bytes())["layers"][0]["fields"][0]["meaning"]
+
+
+def test_an_accepted_suggestion_cannot_hide_that_a_table_is_about_people():
+    """The rules read the nationality in the alias. A model that calls it a category must not open the fields beside it."""
+    from metadata_author import mdgen
+
+    def values(text):
+        fields = [{"name": "c1", "alias": "\u0627\u0644\u062c\u0646\u0633\u064a\u0629", "type": "String", "personal": False, "filled": 3, "values": [("x", 3)]},
+                  {"name": "building_type", "alias": "building_type", "type": "String", "personal": False, "filled": 3, "values": [("Shop", 2), ("House", 1)]}]
+        layer = {"name": "Sites", "fields": fields, "count": 3}
+        answers = {"fields": {"Sites/c1": {"meaning_en": text}}, "ai_meanings": {"Sites/c1": text}} if text else {}
+        mdgen.suggest_fields([layer], {}, answers=answers)
+        return fields[1].get("values")
+    assert not values("") and not values("Category of the record")
+
+
+def test_a_shared_default_with_the_same_text_does_not_lose_what_was_accepted(session, asked):
+    accept(session, asked)
+    session.toolbox.ORG_DEFAULTS.write_text(json.dumps({"fields": {"kind": {"meaning_en": "State of the gate"}}}))
+    session.tool.updateParameters(session.ps)
+    restore(session)
+    session.run()
+    assert origin(session) == {"text": "State of the gate", "unit": "", "basis": session.toolbox.exposure.AI_BASIS}
+
+
+def test_an_old_form_cannot_replace_a_newer_meaning_of_the_author(session, asked):
+    suggest(asked)
+    session.params["ai_suggestions"].values = [["Sites", "kind", "State of the gate", True]]
+    session.answers.write_text(json.dumps({"fields": {"Sites/kind": {"meaning_en": "Phase of the work"}}}))
+    before = session.answers.read_bytes()
+    with pytest.raises(RuntimeError, match="newer meaning"):
+        session.run()
+    assert session.answers.read_bytes() == before
+
+
+def test_the_origin_stays_when_the_answers_are_removed_under_an_open_form(session, asked):
+    accept(session, asked)
+    session.answers.unlink()
+    session.run()
+    assert origin(session)["basis"] == session.toolbox.exposure.AI_BASIS
+
+
+def test_an_accepted_suggestion_is_not_taken_into_another_map(session, asked):
+    accept(session, asked)
+    session.answers.rename(session.answers.with_name("Other.json"))
+    _, glossary = session.toolbox._load(session.answers)
+    assert "kind" not in glossary
+
+
+@pytest.mark.parametrize("content", ["", "{", '{"layers": [1]}'])
+def test_a_damaged_profile_stops_the_list(session, asked, content):
+    session.run()
+    session.profile.write_text(content)
+    with pytest.raises(RuntimeError, match="profile cannot be read"):
+        asked.run()
+    assert not asked.file.exists()
