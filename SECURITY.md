@@ -54,7 +54,9 @@ Maintainers keep known gaps private until they are fixed.
   apply, with the same limit.
 - The saved files and the project can hold confidential information even when no field is personal.
 - ArcGIS Pro can keep the values typed into the form in the project's history. Never type credentials, private contacts or
-  signed URLs.
+  signed URLs. The one exception is the token entry of the optional tool. In a test with ArcGIS Pro 3.8 and an invented token, the
+  history and the saved project held only asterisks or nothing, and the message files, the ArcGIS folders and the log of a script held no token. Memory, crash dumps
+  and the forms for scheduling or exporting a run were not tested. The history does keep the address and the model.
 - An interrupted run can leave the files and the project out of step, and a `.metadata_*` folder with copies beside them. Work
   on a copy, keep a backup, and look for that folder before you share.
 

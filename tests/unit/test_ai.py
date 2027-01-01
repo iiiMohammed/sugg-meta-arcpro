@@ -198,6 +198,12 @@ def test_a_token_in_the_entry_of_the_model_is_refused():
             ai.model_name(text, TOKEN)
 
 
+def test_a_form_from_the_history_needs_the_token_again():
+    with pytest.raises(ai.Refused, match="Type the token again"):
+        ai.token_text("*****")
+    assert ai.token_text("") == "" and ai.token_text(" " + TOKEN) == TOKEN
+
+
 def test_another_person_has_not_seen_the_list(monkeypatch):
     first = ai.digest("u", "m", ["t"])
     assert first == ai.digest("u", "m", ["t"])

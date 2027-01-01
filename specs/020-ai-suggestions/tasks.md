@@ -1,6 +1,6 @@
 # Tasks
 
-- [ ] Test what ArcGIS Pro keeps of a hidden entry.
+- [x] Test what ArcGIS Pro keeps of a hidden entry: no readable token in the history, the project, the messages, the ArcGIS folders or the script log (ArcGIS Pro 3.8, invented token).
 - [x] Build the list, the request and the check of the answer, with tests.
 - [x] Build the second tool and the table of suggestions, with help.
 - [x] Revise the constitution and the documents.

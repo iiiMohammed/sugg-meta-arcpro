@@ -29,7 +29,7 @@ Leave **Standard licence** blank for this example. For real data, supply authori
 This step is optional. **Suggest Metadata** works without it and never contacts a service.
 
 1. Open **Suggest Meanings with AI** and choose the same folder and map.
-2. Enter the address of a service that speaks the OpenAI protocol and the name of a model. For a model on this computer with Ollama, the address is `http://localhost:11434/v1`. Any other address must begin with `https`. Enter a token if the service needs one. The tool does not save it.
+2. Enter the address of a service that speaks the OpenAI protocol and the name of a model. For a model on this computer with Ollama, the address is `http://localhost:11434/v1`. Any other address must begin with `https`. Enter a token if the service needs one. The tool does not save it, so type it again for each run, also when you open the form from the history. ArcGIS Pro keeps the address and the model in the history of the project.
 3. Run the tool. It sends nothing. Its messages show the whole text that would be sent: the instructions and, for each table, the name, alias and type of the fields. Fields that look personal, and fields that already have a meaning from a person, are left out.
 4. Read the names. Clear **Include the names of the layers** if a layer name must not leave your computer. Then tick **Send this list** and run again. If the list, the address or the model has changed, the tool shows the new list and sends nothing.
 5. Open **Suggest Metadata** again. Under **Fields**, **AI suggestions, not reviewed** lists each suggestion that differs from the current meaning. Tick the right ones and run. A meaning that you typed is never replaced. To change an accepted one later, edit it under **Field meanings**.

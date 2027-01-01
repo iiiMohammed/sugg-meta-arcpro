@@ -119,6 +119,9 @@ def token_text(text):
     text = (text or "").strip()
     if not re.fullmatch(r"[\x21-\x7e]{0,8192}", text):
         raise Refused("Check the token. It can hold no spaces and only plain letters, digits and signs.")
+    if text and not text.strip("*"):
+        # A form that is opened again from the history holds five asterisks.
+        raise Refused("Type the token again. ArcGIS Pro does not keep it.")
     return text
 
 
