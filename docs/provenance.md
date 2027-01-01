@@ -11,6 +11,10 @@ The standalone product targets [Apache-2.0](../LICENSE). The following inventory
 | `meanings.py`, `glossary.py` and `arabic.py` | New rules, with word lists compiled for this project from the field names of public datasets. Field names of public formats are recognized for interoperability and described in this project's own short wording. No dataset is bundled. |
 | `context.py` | New rules for this project. The field names of the UK Office for National Statistics and the US Census Bureau are recognized for interoperability. |
 | `words.py` | English word lists from [SCOWL](http://wordlist.aspell.net/), in the selection of the npm package `wordlist-english` 1.2.1, up to size 60. They were shortened and divided anew. [NOTICE](../NOTICE) holds the required notices, and both archives include it. |
+| `missing.py`, `checks.py` and `shapes.py` | New rules for this project: values that stand for no value, records that break a rule, and comparison of stored sizes and places with the shapes. |
+| `exposure.py` and `people.py` | New rules for this project that decide which fields may show their values, with its own word lists. |
+| `standards.py` | New writer for DCAT-AP 3 and Croissant 1.1. Names and addresses of the public code lists are used for interoperability. |
+| `src/suggest_metadata.SuggestMetadata.pyt.xml` | Help text written for this project. |
 | `profile.py` | New projection onto format 1. Retains existing property names, tool identifier, serialization rules and byte digest for interoperability. |
 | README and its pictures | Invented city from `tests/showcase.py`, written for this project. The pictures are the project's own captures of ArcGIS Pro. No customer data. |
 | Author guide and example defaults | Park inventory example written for this project. No customer data. |
