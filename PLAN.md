@@ -37,3 +37,5 @@ The lists of tasks were written while each specification was built, and some box
 [Spec 018](specs/018-finish-basics/spec.md) shows values only for fields that are known to be harmless, and leaves doubtful meanings open.
 
 [Spec 019](specs/019-last-basics-batch/spec.md) is the last batch of the basics. Its figures are in the known limits of the [README](README.md).
+
+[Spec 020](specs/020-ai-suggestions/spec.md) adds the optional and experimental tool that asks an AI model for field meanings. It is on main and not yet in a released version.
