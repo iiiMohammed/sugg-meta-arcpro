@@ -1071,10 +1071,10 @@ def _to_send(items, proposals, written, named, personal=frozenset()):
     return tables, left
 
 
-def _save_suggestions(target, listed, model, suggestions):
+def _save_suggestions(target, listed, suggestions):
     """Replace the file of suggestions in one step."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps({"format": ai.FORMAT, "listed": listed, "model": model, "suggestions": suggestions}, ensure_ascii=False, indent=2)
+    text = json.dumps({"format": ai.FORMAT, "listed": listed, "suggestions": suggestions}, ensure_ascii=False, indent=2)
     handle, new = tempfile.mkstemp(prefix=".metadata_", dir=target.parent)
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as file:
@@ -1137,7 +1137,7 @@ class SuggestMeanings:
                 listed = ai.digest(url, model, [content for _, content, _ in listing])
                 if not params["send"].value or saved["listed"] != listed:
                     self._show(listing, bool(params["send"].value), messages)
-                    _save_suggestions(target, listed, model, saved["suggestions"])
+                    _save_suggestions(target, listed, saved["suggestions"])
                     return
                 found = dict(saved["suggestions"])
                 count = 0
@@ -1151,7 +1151,7 @@ class SuggestMeanings:
                             found[layer + "/" + field] = {"meaning": texts[field], "ticket": proposals[layer, field]["ticket"]}
                             count += 1
                 _checkpoint()
-                _save_suggestions(target, listed, model, found)
+                _save_suggestions(target, listed, found)
             asked = sum(len(known) for _, _, known in listing)
             messages.addMessage(f"Saved {count} suggestions for {asked} fields. Open Suggest Metadata, read them under Fields and tick the ones to use.")
         except readers.Cancelled:
