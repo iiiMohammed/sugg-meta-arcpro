@@ -131,7 +131,7 @@ def _resolve(parameters):
     files = tuple(directory / (name + ending)
                   for ending in (".json", ".profile.json", ".dcat-ap.jsonld", ".croissant.jsonld", ".checks.csv"))
     if directory.is_dir():
-        expected = {f.name.casefold(): f.name for f in _targets(files, parameters)}
+        expected = {f.name.casefold(): f.name for f in (*_targets(files, parameters), _suggestions_file(files[0]))}
         if any(p.name != expected.get(p.name.casefold(), p.name) for p in directory.iterdir()):
             raise _Problem("An output name differs from an existing file only in capitalization.")
     return candidates[0], files
@@ -449,7 +449,7 @@ def _accept(params, answers, offered, saved):
         if offered.get(key) != text:
             raise _Problem("Refresh the field tables. An AI suggestion no longer fits its field.")
         entry = answers["fields"].setdefault(key, {"meaning_en": "", "unit": ""})
-        if not entry["meaning_en"] and key in written and not saved["fields"][key]["meaning_en"] == text == accepted.get(key):
+        if entry["meaning_en"] in ("", text) and key in written and not saved["fields"][key]["meaning_en"] == text == accepted.get(key):
             raise _Problem("Refresh the field tables. A field with a ticked suggestion has a newer meaning in the saved answers.")
         entry["meaning_en"] = entry["meaning_en"] or _text(text)
         taken[key] = text

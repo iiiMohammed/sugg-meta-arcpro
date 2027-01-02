@@ -260,7 +260,7 @@ def meaning(text, token=""):
         return ""
     text = text.strip()
     text = text[:-1] if re.fullmatch(r"[^.]*[^\W_]\.", text) else text
-    if (not 2 < len(text) <= MOST_LETTERS or not text.isprintable() or re.search(r"[<>{}|\\`*#=~^]|\]\(|&#?\w+;|://|\bwww\.|\b[\w-]+\.[a-z]{2,}/", text)
+    if (not 2 < len(text) <= MOST_LETTERS or not text.isprintable() or re.search(r"[<>{}|\\`*#=~^]|\]\(|&#?\w+;|://|\bwww\.|(?i:\b[\w-]+\.[a-z]{2,}\b)", text)
             or text.casefold() in _SAYS_NOTHING or token and token in text
             or _private(text) or mdgen.non_english_script(text) or not _reads_as_english(text)):
         return ""

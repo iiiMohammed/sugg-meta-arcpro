@@ -1394,10 +1394,12 @@ def test_a_shared_default_with_the_same_text_does_not_lose_what_was_accepted(ses
     assert origin(session) == {"text": "State of the gate", "unit": "", "basis": session.toolbox.exposure.AI_BASIS}
 
 
+@pytest.mark.parametrize("typed", ["", "State of the gate"])
 @pytest.mark.parametrize("text", ["Phase of the work", "State of the gate"])
-def test_an_old_form_cannot_replace_a_newer_meaning_of_the_author(session, asked, text):
+def test_an_old_form_cannot_replace_a_newer_meaning_of_the_author(session, asked, text, typed):
     suggest(asked)
     session.params["ai_suggestions"].values = [["Sites", "kind", "State of the gate", True]]
+    session.params["fields"].values = [["Sites", "kind", typed]]
     session.answers.write_text(json.dumps({"fields": {"Sites/kind": {"meaning_en": text}}}))
     before = session.answers.read_bytes()
     with pytest.raises(RuntimeError, match="newer meaning"):
@@ -1437,3 +1439,12 @@ def test_a_damaged_profile_stops_the_list(session, asked, content):
     with pytest.raises(RuntimeError, match="profile cannot be read"):
         asked.run()
     assert not asked.file.exists()
+
+
+def test_suggestions_of_a_map_that_differs_in_capitals_are_not_used(session, asked):
+    suggest(asked)
+    asked.file.rename(asked.file.with_name("SURVEY.suggestions"))
+    for run in (session.run, asked.run):
+        with pytest.raises(RuntimeError, match="only in capitalization"):
+            run()
+    assert [f.name for f in asked.file.parent.iterdir()] == ["SURVEY.suggestions"]
