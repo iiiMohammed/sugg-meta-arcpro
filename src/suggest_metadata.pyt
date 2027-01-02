@@ -449,7 +449,7 @@ def _accept(params, answers, offered, saved):
         if offered.get(key) != text:
             raise _Problem("Refresh the field tables. An AI suggestion no longer fits its field.")
         entry = answers["fields"].setdefault(key, {"meaning_en": "", "unit": ""})
-        if not entry["meaning_en"] and key in written and saved["fields"][key]["meaning_en"] != text:
+        if not entry["meaning_en"] and key in written and not saved["fields"][key]["meaning_en"] == text == accepted.get(key):
             raise _Problem("Refresh the field tables. A field with a ticked suggestion has a newer meaning in the saved answers.")
         entry["meaning_en"] = entry["meaning_en"] or _text(text)
         taken[key] = text

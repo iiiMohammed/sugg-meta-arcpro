@@ -249,8 +249,9 @@ _SAYS_NOTHING = frozenset("unknown unclear none empty null unsure undefined".spl
 
 
 def _reads_as_english(text):
-    """Most words must be English. Capitals such as AADT and the short forms of units do not count."""
-    return mdgen.context.reads_as_english(re.sub(r"\b(?:[A-Z][A-Z0-9:.]+|pH|sq|[ckm]?m|ha|kg|kWh?)\b", " ", text))
+    """Most words must be English. One word in capitals, such as AADT, and the short forms of units do not count."""
+    text = re.sub(r"\b[A-Z][A-Z0-9:.]+\b", " ", text, count=1)
+    return mdgen.context.reads_as_english(re.sub(r"\b(?:pH|sq|[ckm]?m|ha|kg|kWh?)\b", " ", text))
 
 
 def meaning(text, token=""):

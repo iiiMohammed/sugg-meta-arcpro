@@ -1394,10 +1394,11 @@ def test_a_shared_default_with_the_same_text_does_not_lose_what_was_accepted(ses
     assert origin(session) == {"text": "State of the gate", "unit": "", "basis": session.toolbox.exposure.AI_BASIS}
 
 
-def test_an_old_form_cannot_replace_a_newer_meaning_of_the_author(session, asked):
+@pytest.mark.parametrize("text", ["Phase of the work", "State of the gate"])
+def test_an_old_form_cannot_replace_a_newer_meaning_of_the_author(session, asked, text):
     suggest(asked)
     session.params["ai_suggestions"].values = [["Sites", "kind", "State of the gate", True]]
-    session.answers.write_text(json.dumps({"fields": {"Sites/kind": {"meaning_en": "Phase of the work"}}}))
+    session.answers.write_text(json.dumps({"fields": {"Sites/kind": {"meaning_en": text}}}))
     before = session.answers.read_bytes()
     with pytest.raises(RuntimeError, match="newer meaning"):
         session.run()

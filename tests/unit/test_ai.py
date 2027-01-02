@@ -138,7 +138,7 @@ def test_the_list_leaves_out_private_names_and_the_place_of_the_data():
     "Date of the visit " * 10, "Telephone is +966500000000", "me@example.com of the visit", "token=abc of the visit", "\u062a\u0627\u0631\u064a\u062e",
     "Name of the " + TOKEN, "Fecha de la visita del inspector", "**Date** of the visit", "Date\u202e of the visit",
     "Details of the visit at bit.ly/abc", "The path is D:/data/roads", "See evil.io/login for the date of the visit",
-    "State of the gate &lt;b&gt;", "Fecha visita", "FECHA DE LA VISITA", "AHMED ALI", "123", "???", "AADT", "Estado actual", "Route principale", "Nombre site"])
+    "State of the gate &lt;b&gt;", "Fecha visita", "FECHA DE LA VISITA", "AHMED ALI", "123", "???", "AADT", "Estado actual", "Route principale", "Nombre site", "Code FECHA DE LA VISITA"])
 def test_dropped_answers(text):
     assert ai.meaning(text, TOKEN) == ""
 
