@@ -825,6 +825,13 @@ class Toolbox:
 # so a value kept on the tool object would be lost before updateMessages.
 _findings = {}
 
+# The saved answers as the form read or wrote them last, so that an old form cannot replace newer ones.
+_opened = {}
+
+
+def _content(path):
+    return path.read_bytes() if path.exists() else None
+
 
 def _place():
     """Return the first two entries of both forms: the folder and the map."""
@@ -922,6 +929,7 @@ class SuggestMetadata:
         if all(p.valueAsText for p in parameters[:2]):
             try:
                 m, files = _resolve(params)
+                opened = _content(files[0])
                 defaults, glossary = _load(files[0])
                 with readers.preserve_table_selections(m) as tables:
                     items = _sources(m, tables)
@@ -933,6 +941,7 @@ class SuggestMetadata:
                 values = defaults
                 saved = defaults.get("downloads", {})
                 addresses = [[item.longName, saved.get(item.longName, ""), ""] for item in items]
+                _opened[files[0]] = opened
             except _Problem as error:
                 problem = str(error)
             except Exception:  # noqa: BLE001 - provider diagnostics can include connection details
@@ -975,6 +984,8 @@ class SuggestMetadata:
                 m, files = _resolve(params)
                 if m.metadata.isReadOnly:
                     raise _Problem("The map metadata cannot be edited.")
+                if files[0] in _opened and _opened[files[0]] != _content(files[0]):
+                    raise _Problem("Another run changed the saved answers after this form was opened. Copy what you typed and open the tool again.")
                 saved, glossary = _load(files[0])
                 with readers.preserve_table_selections(m) as tables:
                     items = _sources(m, tables)
@@ -1035,6 +1046,8 @@ class SuggestMetadata:
                         _checkpoint()
                         project_started = True
                         skipped = write_metadata(m, answers, layers, items)
+                    if files[0] in _opened:
+                        _opened[files[0]] = _content(files[0])
             for text in warnings:
                 messages.addWarningMessage(text)
             for text in notes:

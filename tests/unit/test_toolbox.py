@@ -1416,6 +1416,7 @@ def test_an_old_form_cannot_turn_an_accepted_text_into_one_by_the_author(session
     session.run()
     session.tool.updateParameters(session.ps)
     restore(session)
+    session.toolbox._opened.clear()  # a form that ArcGIS runs in another process
     assert not session.params["ai_suggestions"].values and session.params["fields"].values[0][2] == "Building type"
     session.answers.unlink()
     if loss == "other alias":
@@ -1429,6 +1430,7 @@ def test_an_old_form_cannot_turn_an_accepted_text_into_one_by_the_author(session
 
 def test_an_old_form_cannot_put_an_accepted_text_over_a_newer_one_by_the_author(session, asked):
     accept(session, asked)
+    session.toolbox._opened.clear()  # a form that ArcGIS runs in another process
     doc = json.loads(session.answers.read_bytes())
     del doc["ai_meanings"]
     doc["fields"]["Sites/kind"]["meaning_en"] = "Phase of the work"
@@ -1461,6 +1463,7 @@ def test_an_accepted_text_keeps_its_origin_when_the_model_suggests_another(sessi
 @pytest.mark.parametrize("answer", ['{"1": "Kind of the gate"}', '{"1": ""}'])
 def test_an_old_form_keeps_the_origin_of_words_that_a_later_answer_replaced(session, asked, answer):
     accept(session, asked)
+    session.toolbox._opened.clear()  # a form that ArcGIS runs in another process
     doc = json.loads(session.answers.read_bytes())
     del doc["ai_meanings"], doc["fields"]["Sites/kind"]
     session.answers.write_text(json.dumps(doc))
@@ -1470,6 +1473,33 @@ def test_an_old_form_keeps_the_origin_of_words_that_a_later_answer_replaced(sess
     assert "State of the gate" not in str(json.loads(asked.file.read_bytes())["suggestions"])
     session.run()
     assert origin(session)["basis"] == session.toolbox.exposure.AI_BASIS
+
+
+@pytest.mark.parametrize("change", ["newer meaning", "first answers", "deleted"])
+def test_an_old_form_cannot_replace_newer_answers(session, change):
+    if change != "first answers":
+        session.run()
+    session.tool.updateParameters(session.ps)
+    restore(session)
+    session.params["fields"].values = [["Sites", "kind", "State of the gate"]]
+    session.run()
+    session.run()  # Its own answers do not stop a form.
+    if change == "first answers":
+        session.answers.unlink()
+        session.tool.updateParameters(session.ps)
+        restore(session)
+    if change == "deleted":
+        session.answers.unlink()
+    else:
+        session.answers.write_text('{"fields": {"Sites/kind": {"meaning_en": "Phase of the work"}}}')
+    before = session.answers.read_bytes() if session.answers.exists() else None
+    with pytest.raises(RuntimeError, match="open the tool again"):
+        session.run()
+    assert (session.answers.read_bytes() if session.answers.exists() else None) == before
+    session.tool.updateParameters(session.ps)
+    restore(session)
+    session.run()
+    assert change == "deleted" or "Phase of the work" in session.answers.read_text()
 
 
 def test_a_row_for_another_suggestion_does_not_make_the_words_of_a_model_the_authors(session, asked):
