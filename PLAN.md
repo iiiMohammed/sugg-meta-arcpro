@@ -38,4 +38,4 @@ The lists of tasks were written while each specification was built, and some box
 
 [Spec 019](specs/019-last-basics-batch/spec.md) is the last batch of the basics. Its figures are in the known limits of the [README](README.md).
 
-[Spec 020](specs/020-ai-suggestions/spec.md) adds the optional and experimental tool that asks an AI model for field meanings. It is on main and not yet in a released version.
+[Spec 020](specs/020-ai-suggestions/spec.md) adds the optional and experimental tool that asks an AI model for field meanings. It came with version 0.3.0.

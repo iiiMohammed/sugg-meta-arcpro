@@ -430,9 +430,9 @@ def test_both_field_tables_are_saved_as_one_answer(session):
 
 
 def test_new_parameter_is_last_so_positions_stay_the_same(session):
-    assert [p.name for p in session.ps[-13:]] == [
+    assert [p.name for p in session.ps[-14:]] == [
         "fields", "statistics", "geometry_check", "units", "prohibit_copying",
-        "standard_files", "dataset_page", "published", "version", "downloads", "rule_checks", "shown_values", "ai_suggestions"]
+        "standard_files", "dataset_page", "published", "version", "downloads", "rule_checks", "shown_values", "ai_suggestions", "opened"]
 
 
 def rename_alias(session, alias):
@@ -1416,6 +1416,7 @@ def test_an_old_form_cannot_turn_an_accepted_text_into_one_by_the_author(session
     session.run()
     session.tool.updateParameters(session.ps)
     restore(session)
+    session.params["opened"].value = None  # a run without the state of the form
     assert not session.params["ai_suggestions"].values and session.params["fields"].values[0][2] == "Building type"
     session.answers.unlink()
     if loss == "other alias":
@@ -1429,6 +1430,7 @@ def test_an_old_form_cannot_turn_an_accepted_text_into_one_by_the_author(session
 
 def test_an_old_form_cannot_put_an_accepted_text_over_a_newer_one_by_the_author(session, asked):
     accept(session, asked)
+    session.params["opened"].value = None  # a run without the state of the form
     doc = json.loads(session.answers.read_bytes())
     del doc["ai_meanings"]
     doc["fields"]["Sites/kind"]["meaning_en"] = "Phase of the work"
@@ -1461,6 +1463,7 @@ def test_an_accepted_text_keeps_its_origin_when_the_model_suggests_another(sessi
 @pytest.mark.parametrize("answer", ['{"1": "Kind of the gate"}', '{"1": ""}'])
 def test_an_old_form_keeps_the_origin_of_words_that_a_later_answer_replaced(session, asked, answer):
     accept(session, asked)
+    session.params["opened"].value = None  # a run without the state of the form
     doc = json.loads(session.answers.read_bytes())
     del doc["ai_meanings"], doc["fields"]["Sites/kind"]
     session.answers.write_text(json.dumps(doc))
@@ -1470,6 +1473,82 @@ def test_an_old_form_keeps_the_origin_of_words_that_a_later_answer_replaced(sess
     assert "State of the gate" not in str(json.loads(asked.file.read_bytes())["suggestions"])
     session.run()
     assert origin(session)["basis"] == session.toolbox.exposure.AI_BASIS
+
+
+@pytest.mark.parametrize("change", ["newer meaning", "first answers", "deleted"])
+def test_an_old_form_cannot_replace_newer_answers(session, change):
+    if change != "first answers":
+        session.run()
+    session.tool.updateParameters(session.ps)
+    restore(session)
+    session.params["fields"].values = [["Sites", "kind", "State of the gate"]]
+    session.run()
+    session.run()  # Its own answers do not stop a form.
+    if change == "first answers":
+        session.answers.unlink()
+        session.tool.updateParameters(session.ps)
+        restore(session)
+    if change == "deleted":
+        session.answers.unlink()
+    else:
+        session.answers.write_text('{"fields": {"Sites/kind": {"meaning_en": "Phase of the work"}}}')
+    before = session.answers.read_bytes() if session.answers.exists() else None
+    with pytest.raises(RuntimeError, match="open the tool again"):
+        session.run()
+    assert (session.answers.read_bytes() if session.answers.exists() else None) == before
+    session.tool.updateParameters(session.ps)
+    restore(session)
+    session.run()
+    assert change == "deleted" or "Phase of the work" in session.answers.read_text()
+
+
+NEWER = '{"fields": {"Sites/kind": {"meaning_en": "Phase of the work"}}}'
+
+
+def test_one_of_two_forms_cannot_replace_what_the_other_saved(session):
+    session.run()
+    forms = []
+    for text in ("First text", "Second text"):
+        form = session.tool.getParameterInfo()
+        form[1].value, form[1].altered = "Survey", True
+        session.tool.updateParameters(form)
+        params = {p.name: p for p in form}
+        params["fields"].values = [["Sites", "kind", text]]
+        forms.append(form)
+    channel = Obj(**dict.fromkeys(("addMessage", "addWarningMessage", "addErrorMessage"), session.log.append))
+    session.tool.execute(forms[0], channel)
+    session.tool.execute(forms[0], channel)
+    with pytest.raises(RuntimeError, match="open the tool again"):
+        session.tool.execute(forms[1], channel)
+    assert "First text" in session.answers.read_text()
+
+
+def test_the_state_of_the_form_reaches_a_run_in_another_process(session, monkeypatch):
+    session.run()
+    session.tool.updateParameters(session.ps)
+    restore(session)
+    session.answers.write_text(NEWER)
+    other = new_tool(monkeypatch, session.arcpy)
+    channel = Obj(**dict.fromkeys(("addMessage", "addWarningMessage", "addErrorMessage"), session.log.append))
+    with pytest.raises(RuntimeError, match="open the tool again"):
+        other.SuggestMetadata().execute(session.ps, channel)
+    assert session.answers.read_text() == NEWER
+
+
+def test_answers_that_change_while_the_data_is_read_stay(session, monkeypatch):
+    session.tool.updateParameters(session.ps)
+    restore(session)
+    read = session.toolbox.readers.profile_layers
+
+    def slow(*args, **kwargs):
+        session.answers.parent.mkdir(exist_ok=True)
+        session.answers.write_text(NEWER)
+        return read(*args, **kwargs)
+
+    monkeypatch.setattr(session.toolbox.readers, "profile_layers", slow)
+    with pytest.raises(RuntimeError, match="open the tool again"):
+        session.run()
+    assert session.answers.read_text() == NEWER and not session.profile.exists() and not vars(session.m.metadata)
 
 
 def test_a_row_for_another_suggestion_does_not_make_the_words_of_a_model_the_authors(session, asked):

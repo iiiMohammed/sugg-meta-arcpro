@@ -111,7 +111,7 @@ See the [author guide](docs/author-guide.md) for an example, privacy precautions
 
 ## Version
 
-This is version 0.2.0, an early release. The number is saved as `tool` in the profile. Version 1.0.0 is kept for when the tool works well on most data.
+This is version 0.3.0, an early release. The number is saved as `tool` in the profile. Version 1.0.0 is kept for when the tool works well on most data.
 
 ## Verification and licence
 
