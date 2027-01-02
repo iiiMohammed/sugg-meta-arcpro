@@ -250,7 +250,8 @@ _SAYS_NOTHING = frozenset("unknown unclear none empty null unsure undefined".spl
 
 def _reads_as_english(text):
     """Most words must be English. One word in capitals, such as AADT, and the short forms of units do not count."""
-    text = re.sub(r"\b[A-Z][A-Z0-9:.]+\b", " ", text, count=1)
+    capitals = [word for word in re.findall(r"\b[A-Z][A-Z0-9:.]+\b", text) if not mdgen.context.reads_as_english(word)]
+    text = text.replace(capitals[0], " ", 1) if capitals else text
     return mdgen.context.reads_as_english(re.sub(r"\b(?:pH|sq|[ckm]?m|ha|kg|kWh?)\b", " ", text))
 
 
@@ -260,7 +261,7 @@ def meaning(text, token=""):
         return ""
     text = text.strip()
     text = text[:-1] if re.fullmatch(r"[^.]*[^\W_]\.", text) else text
-    if (not 2 < len(text) <= MOST_LETTERS or not text.isprintable() or re.search(r"[<>{}|\\`*#=~^]|\]\(|&#?\w+;|://|\bwww\.|(?i:\b[\w-]+\.[a-z]{2,}\b)", text)
+    if (not 2 < len(text) <= MOST_LETTERS or not text.isprintable() or re.search(r"[<>{}|\\`*#=~^]|\]\(|&#?\w+;|://|\bwww\.|(?<!\w)_\w|\w_(?!\w)|(?i:\b(?!sq\.)[\w-]+\.[a-z]{2,}\b)", text)
             or text.casefold() in _SAYS_NOTHING or token and token in text
             or _private(text) or mdgen.non_english_script(text) or not _reads_as_english(text)):
         return ""
