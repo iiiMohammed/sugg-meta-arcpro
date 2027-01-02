@@ -433,7 +433,7 @@ def _accept(params, answers, offered, saved, found):
     """Take the suggestions that the author ticked, and record their origin. A meaning that the author typed stays.
 
     saved holds the answers of the last run. A text that was accepted then counts until the author rewrites it.
-    found holds every suggestion that fits its field, also one that is not offered.
+    found holds every saved suggestion, also one that no longer fits its field.
     """
     accepted = saved.get("ai_meanings", {})
     rows = params["ai_suggestions"].values or []
@@ -980,7 +980,8 @@ class SuggestMetadata:
                     # A person can have explained the field in the shared defaults or another map since the form was opened.
                     offered = {layer + "/" + field: text for (layer, field), proposal in proposals.items()
                                if (text := found.get(layer + "/" + field)) and (not proposal["told"] or taken.get(layer + "/" + field) == text)}
-                    answers, sensitive = _answers(params, proposals, offered, saved, found)
+                    answers, sensitive = _answers(params, proposals, offered, saved,
+                                                  {key: entry["meaning"] for key, entry in ai.load(_suggestions_file(files[0]))["suggestions"].items()})
                     ticks = _shown(params, proposals, sensitive)
                     if ticks:
                         answers["shown_values"] = ticks

@@ -1407,7 +1407,7 @@ def test_an_old_form_cannot_replace_a_newer_meaning_of_the_author(session, asked
     assert session.answers.read_bytes() == before
 
 
-@pytest.mark.parametrize("loss", ["answers deleted", "newer meaning", "explained elsewhere"])
+@pytest.mark.parametrize("loss", ["answers deleted", "newer meaning", "explained elsewhere", "other alias"])
 def test_an_old_form_cannot_turn_an_accepted_text_into_one_by_the_author(session, asked, loss):
     rename_alias(session, "Batch")
     asked.answer = '{"1": "Building type"}'
@@ -1424,6 +1424,8 @@ def test_an_old_form_cannot_turn_an_accepted_text_into_one_by_the_author(session
         session.answers.write_text(json.dumps(doc))
     else:
         session.answers.unlink()
+    if loss == "other alias":
+        rename_alias(session, "BATCH")
     if loss == "explained elsewhere":
         (session.answers.parent / "defaults.json").write_text('{"fields": {"kind": {"meaning_en": "Phase of the work"}}}')
     session.run()
