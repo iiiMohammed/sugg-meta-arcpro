@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """ArcGIS Pro forms for authoring map, feature layer and table metadata. Only the optional second tool can contact a service."""
 
+import hashlib
 import importlib
 import json
 import os
@@ -12,6 +13,7 @@ from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+from uuid import uuid4
 
 import arcpy
 
@@ -825,12 +827,22 @@ class Toolbox:
 # so a value kept on the tool object would be lost before updateMessages.
 _findings = {}
 
-# The saved answers as the form read or wrote them last, so that an old form cannot replace newer ones.
-_opened = {}
+# What each form wrote last, by the state that it opened with, so that a form is not stopped by its own answers.
+_written = {}
 
 
-def _content(path):
-    return path.read_bytes() if path.exists() else None
+def _digest(content):
+    return hashlib.sha256(content).hexdigest()
+
+
+def _state(path):
+    return _digest(path.read_bytes()) if path.exists() else "none"
+
+
+def _check_state(opened, path):
+    """Stop an old form from replacing newer answers. A script that did not open the form has no state."""
+    if opened and _written.get(opened, opened.partition(" ")[2]) != _state(path):
+        raise _Problem("Another run changed the saved answers after this form was opened. Copy what you typed and open the tool again.")
 
 
 def _place():
@@ -912,7 +924,10 @@ class SuggestMetadata:
         offers = _parameter("ai_suggestions", "AI suggestions, not reviewed", "GPValueTable")
         offers.category = "Fields"
         offers.columns = [["GPString", "Layer", "ReadOnly"], ["GPString", "Field", "ReadOnly"], ["GPString", "Suggestion", "ReadOnly"], ["GPBoolean", "Use"]]
-        return [*params, tables[1], copying, *extra, rules, shown, offers]
+        # Derived entries are not shown. It holds the state of the saved answers that this form shows.
+        opened = arcpy.Parameter(name="opened", displayName="State of the saved answers in the form", datatype="GPString",
+                                 direction="Output", parameterType="Derived")
+        return [*params, tables[1], copying, *extra, rules, shown, offers, opened]
 
     def updateParameters(self, parameters):
         if not _refresh_place(parameters):
@@ -921,6 +936,7 @@ class SuggestMetadata:
             return
         params = {p.name: p for p in parameters}
         problem = coverage = ""
+        opened = None
         values = {}
         rows = [], []
         ticks = []
@@ -929,7 +945,7 @@ class SuggestMetadata:
         if all(p.valueAsText for p in parameters[:2]):
             try:
                 m, files = _resolve(params)
-                opened = _content(files[0])
+                state = _state(files[0])
                 defaults, glossary = _load(files[0])
                 with readers.preserve_table_selections(m) as tables:
                     items = _sources(m, tables)
@@ -941,7 +957,7 @@ class SuggestMetadata:
                 values = defaults
                 saved = defaults.get("downloads", {})
                 addresses = [[item.longName, saved.get(item.longName, ""), ""] for item in items]
-                _opened[files[0]] = opened
+                opened = f"{uuid4().hex} {state}"
             except _Problem as error:
                 problem = str(error)
             except Exception:  # noqa: BLE001 - provider diagnostics can include connection details
@@ -961,6 +977,7 @@ class SuggestMetadata:
         params["fields"].values, params["units"].values = rows
         params["shown_values"].values = ticks
         params["ai_suggestions"].values = offers
+        params["opened"].value = opened
 
     def updateMessages(self, parameters):
         problem, coverage = _findings.get(_form_key(parameters), ("", ""))
@@ -984,9 +1001,9 @@ class SuggestMetadata:
                 m, files = _resolve(params)
                 if m.metadata.isReadOnly:
                     raise _Problem("The map metadata cannot be edited.")
-                if files[0] in _opened and _opened[files[0]] != _content(files[0]):
-                    raise _Problem("Another run changed the saved answers after this form was opened. Copy what you typed and open the tool again.")
                 saved, glossary = _load(files[0])
+                opened = params["opened"].valueAsText
+                _check_state(opened, files[0])
                 with readers.preserve_table_selections(m) as tables:
                     items = _sources(m, tables)
                     if coverage := _coverage(m, items):
@@ -1042,12 +1059,13 @@ class SuggestMetadata:
                         warnings += found[1]
                     elif _is_own(files[4]):
                         warnings.append("The list of records that break a rule is from an earlier run and was not updated.")
+                    _check_state(opened, files[0])
                     with _publish(_targets(files, params), documents):
                         _checkpoint()
                         project_started = True
                         skipped = write_metadata(m, answers, layers, items)
-                    if files[0] in _opened:
-                        _opened[files[0]] = _content(files[0])
+                    if opened:
+                        _written[opened] = _digest(profile.dumps(answers).encode("utf-8"))
             for text in warnings:
                 messages.addWarningMessage(text)
             for text in notes:
