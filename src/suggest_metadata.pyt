@@ -433,7 +433,7 @@ def _accept(params, answers, offered, saved, found):
     """Take the suggestions that the author ticked, and record their origin. A meaning that the author typed stays.
 
     saved holds the answers of the last run. A text that was accepted then counts until the author rewrites it.
-    found holds every saved suggestion, also one that no longer fits its field.
+    found holds every text that a model suggested for each field, also one that no longer fits or that a later answer replaced.
     """
     accepted = saved.get("ai_meanings", {})
     rows = params["ai_suggestions"].values or []
@@ -458,8 +458,9 @@ def _accept(params, answers, offered, saved, found):
     # so the words of a suggestion count as the author's own only when the form shows it without a tick or the saved answers say so.
     taken = {key: text for key, text in taken.items() if answers["fields"].get(key, {}).get("meaning_en") == text}
     listed = {layer + "/" + field for layer, field, *_ in rows}
-    for key, text in found.items():
-        if key in taken or key in listed or answers["fields"].get(key, {}).get("meaning_en") != text:
+    for key, texts in found.items():
+        text = answers["fields"].get(key, {}).get("meaning_en")
+        if key in taken or key in listed or text not in texts:
             continue
         if key not in written:
             taken[key] = text
@@ -986,8 +987,7 @@ class SuggestMetadata:
                     # A person can have explained the field in the shared defaults or another map since the form was opened.
                     offered = {layer + "/" + field: text for (layer, field), proposal in proposals.items()
                                if (text := found.get(layer + "/" + field)) and (not proposal["told"] or taken.get(layer + "/" + field) == text)}
-                    answers, sensitive = _answers(params, proposals, offered, saved,
-                                                  {key: entry["meaning"] for key, entry in ai.load(_suggestions_file(files[0]))["suggestions"].items()})
+                    answers, sensitive = _answers(params, proposals, offered, saved, ai.words(ai.load(_suggestions_file(files[0]))))
                     ticks = _shown(params, proposals, sensitive)
                     if ticks:
                         answers["shown_values"] = ticks
@@ -1084,10 +1084,10 @@ def _to_send(items, proposals, written, named, personal=frozenset()):
     return tables, left
 
 
-def _save_suggestions(target, listed, suggestions):
+def _save_suggestions(target, listed, suggestions, earlier):
     """Replace the file of suggestions in one step."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps({"format": ai.FORMAT, "listed": listed, "suggestions": suggestions}, ensure_ascii=False, indent=2)
+    text = json.dumps({"format": ai.FORMAT, "listed": listed, "suggestions": suggestions, "earlier": earlier}, ensure_ascii=False, indent=2)
     handle, new = tempfile.mkstemp(prefix=".metadata_", dir=target.parent)
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as file:
@@ -1151,7 +1151,7 @@ class SuggestMeanings:
                 _checkpoint()
                 if not params["send"].value or saved["listed"] != listed:
                     self._show(listing, bool(params["send"].value), messages)
-                    _save_suggestions(target, listed, saved["suggestions"])
+                    _save_suggestions(target, listed, saved["suggestions"], saved["earlier"])
                     return
                 found = dict(saved["suggestions"])
                 count = 0
@@ -1165,7 +1165,8 @@ class SuggestMeanings:
                             found[layer + "/" + field] = {"meaning": texts[field], "ticket": proposals[layer, field]["ticket"]}
                             count += 1
                 _checkpoint()
-                _save_suggestions(target, listed, found)
+                # An open form can still hold words that this answer replaces.
+                _save_suggestions(target, listed, found, {key: sorted(texts) for key, texts in ai.words(saved).items()})
             asked = sum(len(known) for _, _, known in listing)
             messages.addMessage(f"Saved {count} suggestions for {asked} fields. Open Suggest Metadata, read them under Fields and tick the ones to use.")
         except readers.Cancelled:

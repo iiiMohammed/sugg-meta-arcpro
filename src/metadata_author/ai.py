@@ -298,7 +298,18 @@ def load(path):
     kept = {key: {"meaning": entry["meaning"], "ticket": entry["ticket"]} for key, entry in doc["suggestions"].items()
             if isinstance(entry, dict) and isinstance(entry.get("ticket"), str) and isinstance(entry.get("meaning"), str)
             and meaning(entry["meaning"]) == entry["meaning"]}
-    return {"listed": str(doc.get("listed", "")), "suggestions": kept}
+    earlier = doc.get("earlier")
+    earlier = {key: [text for text in texts if isinstance(text, str)] for key, texts in earlier.items() if isinstance(texts, list)
+               } if isinstance(earlier, dict) else {}
+    return {"listed": str(doc.get("listed", "")), "suggestions": kept, "earlier": earlier}
+
+
+def words(saved):
+    """Return every text that a model suggested for each field, also one that a later answer replaced."""
+    result = {key: set(texts) for key, texts in saved["earlier"].items()}
+    for key, entry in saved["suggestions"].items():
+        result.setdefault(key, set()).add(entry["meaning"])
+    return result
 
 
 def is_own(path):

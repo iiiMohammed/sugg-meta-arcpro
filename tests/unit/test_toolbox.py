@@ -1458,6 +1458,20 @@ def test_an_accepted_text_keeps_its_origin_when_the_model_suggests_another(sessi
         restore(session)
 
 
+@pytest.mark.parametrize("answer", ['{"1": "Kind of the gate"}', '{"1": ""}'])
+def test_an_old_form_keeps_the_origin_of_words_that_a_later_answer_replaced(session, asked, answer):
+    accept(session, asked)
+    doc = json.loads(session.answers.read_bytes())
+    del doc["ai_meanings"], doc["fields"]["Sites/kind"]
+    session.answers.write_text(json.dumps(doc))
+    asked.answer = answer
+    for _ in range(2):
+        asked.run()
+    assert "State of the gate" not in str(json.loads(asked.file.read_bytes())["suggestions"])
+    session.run()
+    assert origin(session)["basis"] == session.toolbox.exposure.AI_BASIS
+
+
 def test_cancelling_the_list_saves_nothing(session, asked, monkeypatch):
     digest = session.toolbox.ai.digest
     monkeypatch.setattr(session.toolbox.ai, "digest", lambda *args: setattr(session.arcpy.env, "isCancelled", True) or digest(*args))
