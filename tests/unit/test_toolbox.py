@@ -1407,7 +1407,7 @@ def test_an_old_form_cannot_replace_a_newer_meaning_of_the_author(session, asked
     assert session.answers.read_bytes() == before
 
 
-@pytest.mark.parametrize("loss", ["answers deleted", "newer meaning", "explained elsewhere", "other alias"])
+@pytest.mark.parametrize("loss", ["answers deleted", "explained elsewhere", "other alias"])
 def test_an_old_form_cannot_turn_an_accepted_text_into_one_by_the_author(session, asked, loss):
     rename_alias(session, "Batch")
     asked.answer = '{"1": "Building type"}'
@@ -1417,13 +1417,7 @@ def test_an_old_form_cannot_turn_an_accepted_text_into_one_by_the_author(session
     session.tool.updateParameters(session.ps)
     restore(session)
     assert not session.params["ai_suggestions"].values and session.params["fields"].values[0][2] == "Building type"
-    if loss == "newer meaning":
-        doc = json.loads(session.answers.read_bytes())
-        del doc["ai_meanings"]
-        doc["fields"]["Sites/kind"]["meaning_en"] = "Phase of the work"
-        session.answers.write_text(json.dumps(doc))
-    else:
-        session.answers.unlink()
+    session.answers.unlink()
     if loss == "other alias":
         rename_alias(session, "BATCH")
     if loss == "explained elsewhere":
@@ -1431,6 +1425,44 @@ def test_an_old_form_cannot_turn_an_accepted_text_into_one_by_the_author(session
     session.run()
     assert origin(session)["basis"] == session.toolbox.exposure.AI_BASIS
     assert "Open" not in session.profile.read_text() + session.table.metadata.description
+
+
+def test_an_old_form_cannot_put_an_accepted_text_over_a_newer_one_by_the_author(session, asked):
+    accept(session, asked)
+    doc = json.loads(session.answers.read_bytes())
+    del doc["ai_meanings"]
+    doc["fields"]["Sites/kind"]["meaning_en"] = "Phase of the work"
+    session.answers.write_text(json.dumps(doc))
+    before = session.answers.read_bytes()
+    with pytest.raises(RuntimeError, match="clear that meaning, run, and tick"):
+        session.run()
+    assert session.answers.read_bytes() == before
+    # The way that the message names works.
+    for column, rows in (("fields", [["Sites", "kind", ""]]), ("ai_suggestions", [["Sites", "kind", "State of the gate", True]])):
+        session.tool.updateParameters(session.ps)
+        restore(session)
+        if column == "ai_suggestions":
+            assert session.params[column].values == [[*rows[0][:3], False]]
+        session.params[column].values = rows
+        session.run()
+    assert origin(session)["basis"] == session.toolbox.exposure.AI_BASIS
+
+
+def test_an_accepted_text_keeps_its_origin_when_the_model_suggests_another(session, asked):
+    accept(session, asked)
+    asked.file.write_text(asked.file.read_text().replace("State of the gate", "Kind of the gate"))
+    for _ in range(2):
+        session.run()
+        assert origin(session)["basis"] == session.toolbox.exposure.AI_BASIS
+        session.tool.updateParameters(session.ps)
+        restore(session)
+
+
+def test_cancelling_the_list_saves_nothing(session, asked, monkeypatch):
+    digest = session.toolbox.ai.digest
+    monkeypatch.setattr(session.toolbox.ai, "digest", lambda *args: setattr(session.arcpy.env, "isCancelled", True) or digest(*args))
+    asked.run()
+    assert "Cancelled" in repr(asked.log) and not asked.file.exists()
 
 
 def test_a_text_by_the_author_stays_so_when_a_model_suggests_the_same(session, asked):

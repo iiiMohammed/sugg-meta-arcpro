@@ -456,10 +456,16 @@ def _accept(params, answers, offered, saved, found):
         taken[key] = text
     # An old form can hold an accepted text that the saved answers have lost. As a text of the author it could open values,
     # so the words of a suggestion count as the author's own only when the form shows it without a tick or the saved answers say so.
-    listed = {layer + "/" + field for layer, field, *_ in rows}
-    taken.update({key: text for key, text in found.items()
-                  if key not in listed and (key not in written or saved["fields"][key]["meaning_en"] != text)})
     taken = {key: text for key, text in taken.items() if answers["fields"].get(key, {}).get("meaning_en") == text}
+    listed = {layer + "/" + field for layer, field, *_ in rows}
+    for key, text in found.items():
+        if key in taken or key in listed or answers["fields"].get(key, {}).get("meaning_en") != text:
+            continue
+        if key not in written:
+            taken[key] = text
+        elif saved["fields"][key]["meaning_en"] != text:
+            raise _Problem("Refresh the field tables. The words of an AI suggestion would replace a newer meaning in the saved answers. "
+                           "To use them, clear that meaning, run, and tick the suggestion.")
     if taken:
         answers["ai_meanings"] = taken
 
@@ -1142,6 +1148,7 @@ class SuggestMeanings:
                     raise _Problem("No field is left to ask about.")
                 saved = ai.load(target)
                 listed = ai.digest(url, model, [content for _, content, _ in listing])
+                _checkpoint()
                 if not params["send"].value or saved["listed"] != listed:
                     self._show(listing, bool(params["send"].value), messages)
                     _save_suggestions(target, listed, saved["suggestions"])
