@@ -17,7 +17,7 @@ from uuid import uuid4
 
 import arcpy
 
-TOOL_VERSION = "0.2.0"
+TOOL_VERSION = "0.3.0"
 _ROOT = Path(__file__).resolve().parent
 ORG_DEFAULTS = _ROOT.parent / "config" / "metadata-defaults.json"
 
@@ -842,7 +842,7 @@ def _state(path):
 def _check_state(opened, path):
     """Stop an old form from replacing newer answers. A script that did not open the form has no state."""
     if opened and _written.get(opened, opened.partition(" ")[2]) != _state(path):
-        raise _Problem("Another run changed the saved answers after this form was opened. Copy what you typed and open the tool again.")
+        raise _Problem("The saved answers changed, or the toolbox was refreshed, after this form was opened. Copy what you typed and open the tool again.")
 
 
 def _place():
