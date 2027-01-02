@@ -5,9 +5,11 @@ import csv
 import datetime as dt
 import gc
 import hashlib
+import http.server
 import json
 import shutil
 import tempfile
+import threading
 import time
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
@@ -31,7 +33,7 @@ def load_installation(root):
     directory = (root / "src").resolve()
     path = str(directory / "suggest_metadata.pyt")
     arcpy.ImportToolbox(path)
-    assert arcpy.ListTools("*_suggestmetadata") == ["SuggestMetadata_suggestmetadata"]
+    assert sorted(arcpy.ListTools("*_suggestmetadata")) == ["SuggestMeanings_suggestmetadata", "SuggestMetadata_suggestmetadata"]
     loader = SourceFileLoader("parks_tool", path)
     module = module_from_spec(spec_from_loader(loader.name, loader))
     loader.exec_module(module)
@@ -39,7 +41,7 @@ def load_installation(root):
                        module.mdgen.missing, module.mdgen.meanings, module.mdgen.meanings.arabic, module.mdgen.context,
                        module.readers.shapes, module.readers.checks, module.standards):
         assert Path(dependency.__file__).resolve().parent == directory / "metadata_author"
-    assert module.Toolbox().tools == [module.SuggestMetadata]
+    assert module.Toolbox().tools == [module.SuggestMetadata, module.SuggestMeanings]
     return module
 
 
@@ -375,6 +377,59 @@ def check_standard_files(module, root, messages):
     print("PASS DCAT-AP and Croissant files")
 
 
+def check_ai(module, root):
+    """Ask an invented service on this computer, with real ArcGIS parameters, and accept one suggestion."""
+    requests = []
+
+    class Service(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            content = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            requests.append((self.headers["Authorization"], content))
+            fields = json.loads(content["messages"][1]["content"])["fields"]
+            text = json.dumps({field["id"]: "State of the gate" if field["name"] == "phase" else "" for field in fields})
+            body = json.dumps({"choices": [{"message": {"content": text}}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    events = []
+    messages = SimpleNamespace(**{key: events.append for key in ("addMessage", "addWarningMessage", "addErrorMessage")})
+    with http.server.HTTPServer(("127.0.0.1", 0), Service) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        tool = module.SuggestMeanings()
+        args = tool.getParameterInfo()
+        inputs = {p.name: p for p in args}
+        token = "invented-" + "token-71c5"
+        for key, value in {"output_folder": str(root), "map": "Park", "address": f"http://127.0.0.1:{server.server_port}/v1",
+                           "model": "invented", "token": token}.items():
+            inputs[key].value = value
+        tool.updateParameters(args)
+        tool.updateMessages(args)
+        tool.execute(args, messages)
+        assert not requests
+        inputs["send"].value = True
+        tool.execute(args, messages)
+        server.shutdown()
+    assert len(requests) == 2 and all(key == "Bearer " + token for key, _ in requests)
+    sent = json.dumps([content for _, content in requests])
+    # The earlier run found a private number in the values of the memo, so not even its name is sent.
+    assert MARKER not in sent and PERSON not in sent and "phase" in sent and "memo" not in sent and "Palm" not in sent
+    saved = (root / "metadata" / "Park.suggestions").read_text(encoding="utf-8")
+    assert token not in saved + str(events) and json.loads(saved)["suggestions"]["Visits/phase"]["meaning"] == "State of the gate"
+    tool, args, inputs = form(module, root)
+    assert [row[1:3] for row in inputs["ai_suggestions"].values] == [["phase", "State of the gate"]]
+    inputs["ai_suggestions"].values = [[*row[:3], True] for row in inputs["ai_suggestions"].values]
+    tool.execute(args, messages)
+    record = json.loads((root / "metadata" / "Park.profile.json").read_bytes())
+    phase = next(field for field in record["layers"][1]["fields"] if field["name"] == "phase")
+    assert phase["meaning"]["text"] == "State of the gate" and phase["meaning"]["basis"].startswith("AI suggestion") and phase["values_withheld"]
+    print("PASS optional AI suggestions with an invented service")
+
+
 def run(config, root):
     module = load_installation(config.package)
     count = 250001 if config.large else 4
@@ -465,6 +520,7 @@ def run(config, root):
         for name in ("Park.json", "Park.profile.json"):
             shutil.copyfile(saved / name, config.output / name)
     check_standard_files(module, root, messages)
+    check_ai(module, root)
     assert evidence(*data) == original and MARKER not in str(events)
     for m, ref in ((park, visits), (persisted, other)):
         arcpy.management.SelectLayerByAttribute(ref, "CLEAR_SELECTION")

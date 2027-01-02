@@ -11,7 +11,7 @@ the one your change touches, and update it in the same pull request when the cha
 - Use English in repository files, commits, pull requests, project instructions and user-facing text. Keep source values intact.
 - Read the constitution in `.specify/memory/constitution.md`. Use Spec Kit to write a specification, plan and tasks. Obtain approval for the specification and plan before implementation.
 - Start each change on a dedicated branch and worktree from the latest main. Name it for the change, such as `fix/end-date`: branches named `claude/project-thread-*` are refused. Submit a pull request after testing and reviewing the diff. Merge it as described under "Before merging".
-- Keep the Python toolbox offline and self-contained. Only the ArcPy integration requires a licensed ArcGIS Pro environment. Do not add deployment or publishing steps. A new release needs the owner's approval each time, see [release verification](docs/release.md).
+- Keep the Python toolbox self-contained, with no added packages, and offline except for the optional tool of specification 020. Only the ArcPy integration requires a licensed ArcGIS Pro environment. Do not add deployment or publishing steps. A new release needs the owner's approval each time, see [release verification](docs/release.md).
 - Run `python -m pytest -q` with pytest installed. For changes to the toolbox or ArcPy readers, also run `propy.bat tests/smoke_pro.py` in a licensed session. Check that the saved answers and profile remain compatible with existing consumers.
 - Before you commit a change to what the product does, follow `.claude/skills/verify/SKILL.md`, whichever agent you are.
 

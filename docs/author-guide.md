@@ -24,6 +24,29 @@ Leave **Standard licence** blank for this example. For real data, supply authori
 3. Open **Fields**. **Field meanings** lists every field. **Units of measured fields** lists only number fields that can hold a measurement, so names, dates, codes and IDs are not there. If a number field is unclear, it is listed, and you can leave its unit empty. Check both tables. Saved edits use keys such as `Trees/height_m`. Suggestions use shared defaults or an unambiguous definition from another map in this folder, then the definition of the field in the metadata of the source dataset, then an informative alias, then a field rule. A field rule builds the meaning from known words in the name, such as `insp_date` for "Date of the inspection", translates common French, Spanish, Portuguese, Italian, Dutch and German names and Arabic names and aliases (an Arabic alias on an English field name counts as your description and wins, unless the name has one fixed meaning, settles which sense an Arabic word has, or shares nothing with an alias of one word), and recognizes published formats such as GTFS. The other columns and the layer name can help: `status` in a layer named Traffic signals is "Status of the traffic signal", and `oct_17` beside other months is "Value for October 2017". It leaves the meaning empty when any part of the name is unknown. A name that is already plain English, such as `vehicle_color`, also stays empty in the form because only you can say what it means. Rules recognize some date roles, administrative names on layers with a place code, and a unit that the field name or alias states, such as `lengthkm` or `Depth (m)`. A unit that only the publisher knows, such as the scale of `TEMP`, stays empty for you to fill in. Confirm what each field actually measures. Only edited entries become map overrides.
 4. Run the tool. Reopen the form with the same folder and map to confirm that your title and edits reload. Keep unrelated projects in separate folders. Avoid names that vary only by case. Back up older answers before conversion as unrecognized keys are dropped on save.
 
+## Ask an AI model for meanings
+
+This step is optional. **Suggest Metadata** works without it and never contacts a service.
+
+1. Open **Suggest Meanings with AI** and choose the same folder and map.
+2. Enter the address of a service that speaks the OpenAI protocol and the name of a model. For a model on this computer with Ollama, the address is `http://localhost:11434/v1`. Any other address must begin with `https`. Enter a token if the service needs one. The tool does not save it, so type it again for each run, also when you open the form from the history. ArcGIS Pro keeps the address and the model in the history of the project.
+3. Run the tool. It sends nothing. Its messages show the whole text that would be sent: the instructions and, for each table, the name, alias and type of the fields. Fields that look personal, and fields that already have a meaning from a person, are left out.
+4. Read the names. Clear **Include the names of the layers** if a layer name must not leave your computer. Then tick **Send this list** and run again. If the list, the address or the model has changed, the tool shows the new list and sends nothing.
+5. Open **Suggest Metadata** again. Under **Fields**, **AI suggestions, not reviewed** lists each suggestion that differs from the current meaning. Tick the right ones and run. A meaning that you typed is never replaced. To change an accepted one later, edit it under **Field meanings**.
+
+The suggestions are kept in `metadata/<map name>.suggestions`. You can delete this file while the form of **Suggest Metadata** is closed. The meanings that you accepted stay in your answers, with their origin. A suggestion disappears when the alias or type of its field changes.
+
+A model can be wrong and sound sure. Compare each suggestion with the data before you tick it. Watch for a detail that the alias does not hold, and for a short form that was read wrongly.
+
+The tool is experimental. In a blind test on 2027-01-02 with 22 public layers and the model qwen3.8-27b, two other models judged the meanings of 378 fields and a third settled their differences:
+
+| | Right | Wrong, of the meanings shown | Empty |
+|---|---|---|---|
+| Suggest Metadata alone | 84.4% | 3.9% | 12.2% |
+| With every AI suggestion accepted unread | 95.5% | 4.0% | 0.3% |
+
+On the layers with Arabic or Persian aliases, right rose from 75.3% to 95.4%. The goal for wrong meanings is at most 2%. Another model or other data can give other figures.
+
 ## Control the scan
 
 Definition queries limit the scan. A selection alone does not. Joined data contributes joined rows. Extra field statistics are enabled by default. Turn them off under **Options** to skip that pass. **Check geometry** is optional and initially off. ArcGIS cannot run it on versioned layers of an enterprise geodatabase, nor on `ST_Geometry` in Oracle. A layer from an enterprise geodatabase carries the database and the owner in its name. Rename it in the map when the metadata should not show them. Fields named `AREA`, `LEN` and a few others keep them in any case, because ArcGIS lists these fields by their full name. Check warnings and the profile for unavailable results.

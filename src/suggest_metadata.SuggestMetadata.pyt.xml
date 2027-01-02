@@ -95,6 +95,9 @@
    <param name="shown_values" displayname="Show the values of these fields" type="Optional" direction="Input" datatype="Value Table" expression="{shown_values}">
     <dialogReference>&lt;p&gt;Fields whose values the tool hides, because they may hold personal data. Tick a field to show its values in the metadata and the saved files. The tool cannot tell whether they name people, so read the values first.&lt;/p&gt;</dialogReference>
    </param>
+   <param name="ai_suggestions" displayname="AI suggestions, not reviewed" type="Optional" direction="Input" datatype="Value Table" expression="{ai_suggestions}">
+    <dialogReference>&lt;p&gt;Empty unless you ran the optional tool Suggest Meanings with AI. Compare each suggestion with the meaning above and tick it to use it. A meaning that you typed is never replaced.&lt;/p&gt;</dialogReference>
+   </param>
   </parameters>
   <summary>&lt;p&gt;Writes English metadata for a map, its layers and its tables. It reads the data, suggests what each field means and hides values that may be personal. You review the suggestions before the run. The data is not changed.&lt;/p&gt;</summary>
   <usage>&lt;p&gt;Open a copy of the project, choose the folder and the map, and review the fields. After the run, read the metadata before you save or share the project. A suggestion can be wrong, and personal data can remain visible.&lt;/p&gt;</usage>

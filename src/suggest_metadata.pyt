@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""ArcGIS Pro form for authoring map, feature layer and table metadata offline."""
+"""ArcGIS Pro forms for authoring map, feature layer and table metadata. Only the optional second tool can contact a service."""
 
 import importlib
 import json
@@ -31,10 +31,10 @@ def _helpers():
             del sys.modules[key]
     sys.path.insert(0, str(_ROOT))
     try:
-        from metadata_author import arabic, checks, context, exposure, fieldrules, glossary, mdgen, meanings, missing, people, profile, readers, shapes, standards, words
+        from metadata_author import ai, arabic, checks, context, exposure, fieldrules, glossary, mdgen, meanings, missing, people, profile, readers, shapes, standards, words
         for helper in (arabic, glossary, words, meanings, context, missing, people, checks, shapes):
             importlib.reload(helper)
-        return tuple(importlib.reload(helper) for helper in (fieldrules, exposure, mdgen, profile, readers, standards))
+        return tuple(importlib.reload(helper) for helper in (fieldrules, exposure, mdgen, profile, readers, standards, ai))
     finally:
         sys.path.pop(0)
         if separate:
@@ -44,7 +44,7 @@ def _helpers():
             sys.modules.update(previous)
 
 
-fieldrules, exposure, mdgen, profile, readers, standards = _helpers()
+fieldrules, exposure, mdgen, profile, readers, standards, ai = _helpers()
 
 _LABELS = {
     "title_en": "Title",
@@ -101,8 +101,11 @@ def _safe_identifier(value):
 
 def _targets(files, parameters):
     """Return the files that this run writes, in the order of their documents."""
-    return (files[:2] + (files[2:4] if parameters["standard_files"].value else ())
-            + (files[4:] if parameters["rule_checks"].value else ()))
+    def ticked(key):
+        # The second tool has neither box.
+        return key in parameters and parameters[key].value
+
+    return files[:2] + (files[2:4] if ticked("standard_files") else ()) + (files[4:] if ticked("rule_checks") else ())
 
 
 def _resolve(parameters):
@@ -128,7 +131,7 @@ def _resolve(parameters):
     files = tuple(directory / (name + ending)
                   for ending in (".json", ".profile.json", ".dcat-ap.jsonld", ".croissant.jsonld", ".checks.csv"))
     if directory.is_dir():
-        expected = {f.name.casefold(): f.name for f in _targets(files, parameters)}
+        expected = {f.name.casefold(): f.name for f in (*_targets(files, parameters), _suggestions_file(files[0]))}
         if any(p.name != expected.get(p.name.casefold(), p.name) for p in directory.iterdir()):
             raise _Problem("An output name differs from an existing file only in capitalization.")
     return candidates[0], files
@@ -228,6 +231,13 @@ def _validate(doc):
         for key in ticks:
             _safe_identifier(key)
         result["shown_values"] = dict(ticks)
+    accepted = doc.get("ai_meanings")
+    if accepted is not None:
+        if not isinstance(accepted, dict):
+            raise _Problem("Check the JSON structure of the defaults and saved answers.")
+        for key in accepted:
+            _safe_identifier(key)
+        result["ai_meanings"] = {key: _text(text) for key, text in accepted.items()}
     if result.get("licence") and result.get("licence_id"):
         raise _Problem("Choose one standard licence or supply custom terms.")
     result["fields"] = {}
@@ -271,8 +281,9 @@ def _load(path):
         entry = _read(file)
         if file != path:
             glossary.update((k.casefold(), dict(v, basis="shared defaults")) for k, v in entry.pop("fields").items())
-            # Only the author of this map can allow the values of its fields.
+            # Only the author of this map can allow the values of its fields or accept a suggestion.
             entry.pop("shown_values", None)
+            entry.pop("ai_meanings", None)
         # An unticked box must win over a ticked one in the shared defaults.
         entry = {k: v for k, v in entry.items() if k == "fields" or v or v is False}
         if entry.get("licence_id") or entry.get("licence"):
@@ -287,7 +298,10 @@ def _load(path):
         if other == path or filename.endswith(".profile.json") or filename == "defaults.json":
             continue
         try:
-            entries = _read(other)["fields"]
+            doc = _read(other)
+            # A suggestion was accepted for one map only.
+            accepted = doc.get("ai_meanings", {})
+            entries = {key: entry for key, entry in doc["fields"].items() if entry["meaning_en"] != accepted.get(key)}
         except _Problem:
             continue
         for full_name, entry in entries.items():
@@ -362,6 +376,7 @@ def _proposals(items, glossary):
             result[item.longName, name] = {
                 "meaning_en": (proposal.get("meaning") or "") if explained else "",
                 "personal": private[name] or mdgen.suggests_person(name, alias, proposal, table, texts),
+                "told": proposal.get("basis") in exposure.BORROWED, "alias": alias, "type": kind,
                 "unit": proposal.get("unit") or "",
                 "takes_unit": bool(proposal.get("unit")) or (not proposal.get("role") and not table.without_unit(name)
                               and fieldrules.takes_unit(name, alias, kind, bool(labels), names)),
@@ -395,6 +410,67 @@ def _shown(params, proposals, sensitive):
     return ticks
 
 
+def _suggestions_file(answers):
+    # Not a .json file, because the answers for other maps in the folder are found by that ending.
+    return answers.with_suffix(".suggestions")
+
+
+def _offered(proposals, path):
+    """Return the saved AI suggestions that still fit their field. A personal field has none."""
+    saved = ai.load(_suggestions_file(path))["suggestions"]
+    return {key: saved[key]["meaning"] for (layer, field), proposal in proposals.items()
+            if (key := layer + "/" + field) in saved and saved[key]["ticket"] == proposal["ticket"] and not proposal["personal"]}
+
+
+def _offers(proposals, offered, written):
+    """List the suggestions for the form, without those for a field that the author has explained."""
+    return [[layer, field, offered[key], False] for (layer, field), proposal in proposals.items()
+            if (key := layer + "/" + field) in offered and not proposal["told"] and not (written.get(key) or {}).get("meaning_en")
+            and offered[key].casefold() != proposal["meaning_en"].casefold()]
+
+
+def _accept(params, answers, offered, saved, found):
+    """Take the suggestions that the author ticked, and record their origin. A meaning that the author typed stays.
+
+    saved holds the answers of the last run. A text that was accepted then counts until the author rewrites it.
+    found holds every text that a model suggested for each field, also one that no longer fits or that a later answer replaced.
+    """
+    accepted = saved.get("ai_meanings", {})
+    rows = params["ai_suggestions"].values or []
+    written = {key for key, entry in saved.get("fields", {}).items() if entry["meaning_en"]}
+    taken = dict(accepted)
+    for layer, field, text in params["fields"].values or []:
+        # A shared default can say the same now. What the author accepted for this map stays in its answers.
+        if text and accepted.get(layer + "/" + field) == text:
+            answers["fields"].setdefault(layer + "/" + field, {"meaning_en": "", "unit": ""})["meaning_en"] = text
+    for layer, field, text, ticked in rows:
+        if ticked not in (True, "true", "True"):
+            continue
+        key = layer + "/" + field
+        if offered.get(key) != text:
+            raise _Problem("Refresh the field tables. An AI suggestion no longer fits its field.")
+        entry = answers["fields"].setdefault(key, {"meaning_en": "", "unit": ""})
+        if entry["meaning_en"] in ("", text) and key in written and not saved["fields"][key]["meaning_en"] == text == accepted.get(key):
+            raise _Problem("Refresh the field tables. A field with a ticked suggestion has a newer meaning in the saved answers.")
+        entry["meaning_en"] = entry["meaning_en"] or _text(text)
+        taken[key] = text
+    # An old form can hold an accepted text that the saved answers have lost. As a text of the author it could open values,
+    # so the words of a suggestion count as the author's own only when the form shows it without a tick or the saved answers say so.
+    taken = {key: text for key, text in taken.items() if answers["fields"].get(key, {}).get("meaning_en") == text}
+    listed = {(layer + "/" + field, text) for layer, field, text, _ in rows}
+    for key, texts in found.items():
+        text = answers["fields"].get(key, {}).get("meaning_en")
+        if key in taken or (key, text) in listed or text not in texts:
+            continue
+        if key not in written:
+            taken[key] = text
+        elif saved["fields"][key]["meaning_en"] != text:
+            raise _Problem("Refresh the field tables. The words of an AI suggestion would replace a newer meaning in the saved answers. "
+                           "To use them, clear that meaning, run, and tick the suggestion.")
+    if taken:
+        answers["ai_meanings"] = taken
+
+
 def _ticked_text(params):
     """Warn beside the table as soon as a field is ticked. The values are not read before the run."""
     ticked = [f"{field} in {layer} ({label})" for layer, field, label, mark in params["shown_values"].values or []
@@ -415,7 +491,7 @@ def _rows(proposals, saved):
     return meanings, units
 
 
-def _answers(params, proposals):
+def _answers(params, proposals, offered=None, saved=None, found=None):
     raw = {key: params[key].valueAsText or "" for key in (*_LABELS, *_STANDARD_LABELS)}
     raw["ai_use"] = raw["ai_use"] or mdgen.AI_USE_DEFAULT
     answers = {k: v for k, v in _validate(raw).items() if k == "fields" or v}
@@ -434,6 +510,7 @@ def _answers(params, proposals):
             value = _text(value or "")
             if value and value != proposals[key][k]:
                 answers["fields"].setdefault(layer + "/" + field, {"meaning_en": "", "unit": ""})[k] = value
+    _accept(params, answers, offered or {}, saved or {}, found or {})
     for (layer, field), proposal in proposals.items():
         key = layer + "/" + field
         edit = answers["fields"].get(key, {})
@@ -741,12 +818,38 @@ class Toolbox:
     def __init__(self):
         self.label = "Suggest Metadata for ArcGIS Pro"
         self.alias = "suggestmetadata"
-        self.tools = [SuggestMetadata]
+        self.tools = [SuggestMetadata, SuggestMeanings]
 
 
 # The error and the warning of each folder and map in the form. ArcGIS can use a new tool object for every call,
 # so a value kept on the tool object would be lost before updateMessages.
 _findings = {}
+
+
+def _place():
+    """Return the first two entries of both forms: the folder and the map."""
+    folder = _parameter("output_folder", "Output folder", "DEFolder", True)
+    names = []
+    try:
+        project = current()
+        folder.value = project.homeFolder
+        names = [item.name for item in project.listMaps()]
+    except (RuntimeError, OSError, AttributeError):
+        # Pro can inspect the toolbox before a project has opened.
+        pass
+    return [folder, _parameter("map", "Map", required=True, options=names)]
+
+
+def _refresh_place(parameters):
+    """Update the list of maps. Return False when no project is open."""
+    try:
+        project = current()
+        parameters[1].filter.list = [item.name for item in project.listMaps()]
+        if not parameters[0].value and not parameters[0].altered:
+            parameters[0].value = project.homeFolder
+    except (RuntimeError, OSError, AttributeError):
+        return False
+    return True
 
 
 def _form_key(parameters):
@@ -759,16 +862,7 @@ class SuggestMetadata:
         self.description = "Review field meanings and write metadata for a map, its layers and tables."
 
     def getParameterInfo(self):
-        folder = _parameter("output_folder", "Output folder", "DEFolder", True)
-        names = []
-        try:
-            project = current()
-            folder.value = project.homeFolder
-            names = [item.name for item in project.listMaps()]
-        except (RuntimeError, OSError, AttributeError):
-            # Pro can inspect the toolbox before a project has opened.
-            pass
-        params = [folder, _parameter("map", "Map", required=True, options=names)]
+        params = _place()
         for key, label in _LABELS.items():
             p = _parameter(key, label, required=key in _REQUIRED, options=_CHOICES.get(key))
             if key == "ai_use":
@@ -808,15 +902,13 @@ class SuggestMetadata:
         shown = _parameter("shown_values", "Show the values of these fields", "GPValueTable")
         shown.category = "Fields"
         shown.columns = [["GPString", "Layer", "ReadOnly"], ["GPString", "Field", "ReadOnly"], ["GPString", "Alias and type", "ReadOnly"], ["GPBoolean", "Show values"]]
-        return [*params, tables[1], copying, *extra, rules, shown]
+        offers = _parameter("ai_suggestions", "AI suggestions, not reviewed", "GPValueTable")
+        offers.category = "Fields"
+        offers.columns = [["GPString", "Layer", "ReadOnly"], ["GPString", "Field", "ReadOnly"], ["GPString", "Suggestion", "ReadOnly"], ["GPBoolean", "Use"]]
+        return [*params, tables[1], copying, *extra, rules, shown, offers]
 
     def updateParameters(self, parameters):
-        try:
-            project = current()
-            parameters[1].filter.list = [item.name for item in project.listMaps()]
-            if not parameters[0].value and not parameters[0].altered:
-                parameters[0].value = project.homeFolder
-        except (RuntimeError, OSError, AttributeError):
+        if not _refresh_place(parameters):
             return
         if all(p.hasBeenValidated for p in parameters[:2]):
             return
@@ -825,6 +917,7 @@ class SuggestMetadata:
         values = {}
         rows = [], []
         ticks = []
+        offers = []
         addresses = []
         if all(p.valueAsText for p in parameters[:2]):
             try:
@@ -835,6 +928,7 @@ class SuggestMetadata:
                     coverage = _coverage(m, items)
                     proposals = _proposals(items, glossary)
                 rows = _rows(proposals, defaults["fields"])
+                offers = _offers(proposals, _offered(proposals, files[0]), defaults["fields"])
                 ticks = _ticks(proposals, defaults.get("shown_values", {}), defaults["fields"])
                 values = defaults
                 saved = defaults.get("downloads", {})
@@ -857,6 +951,7 @@ class SuggestMetadata:
         params["downloads"].values = addresses
         params["fields"].values, params["units"].values = rows
         params["shown_values"].values = ticks
+        params["ai_suggestions"].values = offers
 
     def updateMessages(self, parameters):
         problem, coverage = _findings.get(_form_key(parameters), ("", ""))
@@ -880,7 +975,7 @@ class SuggestMetadata:
                 m, files = _resolve(params)
                 if m.metadata.isReadOnly:
                     raise _Problem("The map metadata cannot be edited.")
-                _, glossary = _load(files[0])
+                saved, glossary = _load(files[0])
                 with readers.preserve_table_selections(m) as tables:
                     items = _sources(m, tables)
                     if coverage := _coverage(m, items):
@@ -888,7 +983,11 @@ class SuggestMetadata:
                     if any(t.getSelectionSet() is not None for t in tables if hasattr(t, "getSelectionSet")):
                         messages.addWarningMessage("Confirm table selections before editing other records.")
                     proposals = _proposals(items, glossary)
-                    answers, sensitive = _answers(params, proposals)
+                    found, taken = _offered(proposals, files[0]), saved.get("ai_meanings", {})
+                    # A person can have explained the field in the shared defaults or another map since the form was opened.
+                    offered = {layer + "/" + field: text for (layer, field), proposal in proposals.items()
+                               if (text := found.get(layer + "/" + field)) and (not proposal["told"] or taken.get(layer + "/" + field) == text)}
+                    answers, sensitive = _answers(params, proposals, offered, saved, ai.words(ai.load(_suggestions_file(files[0]))))
                     ticks = _shown(params, proposals, sensitive)
                     if ticks:
                         answers["shown_values"] = ticks
@@ -953,3 +1052,137 @@ class SuggestMetadata:
                 detail = "Metadata not changed. " + reason
             messages.addErrorMessage(detail)
             raise arcpy.ExecuteError(detail) from None
+
+
+def _found_personal(path):
+    """List the fields that the last run flagged as personal, also from their values."""
+    if not path.exists():
+        return set()
+    try:
+        return {(layer["name"], field["name"]) for layer in json.loads(_last_run(path))["layers"] for field in layer["fields"] if field.get("personal") is not False}
+    except (ValueError, LookupError, TypeError, AttributeError, RecursionError):
+        raise _Problem("The saved profile cannot be read, and it says which fields are personal. Run Suggest Metadata first.") from None
+
+
+def _to_send(items, proposals, written, named, personal=frozenset()):
+    """Return what would be sent for each layer, with the field behind each id. Count the fields that are left out."""
+    tables, left = [], 0
+    for number, item in enumerate(items, 1):
+        fields = []
+        for (layer, field), proposal in proposals.items():
+            if layer != item.longName:
+                continue
+            edit = written.get(layer + "/" + field) or {}
+            if proposal["personal"] or (layer, field) in personal or proposal["told"] or edit.get("meaning_en") or _names_person(field, edit):
+                left += 1
+            else:
+                fields.append((field, proposal["alias"], proposal["type"]))
+        found = ai.table(item.longName, fields, number, named)
+        left += len(fields) - (len(found[1]) if found else 0)
+        if found:
+            tables.append((item.longName, *found))
+    return tables, left
+
+
+def _save_suggestions(target, listed, suggestions, earlier):
+    """Replace the file of suggestions in one step."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps({"format": ai.FORMAT, "listed": listed, "suggestions": suggestions, "earlier": earlier}, ensure_ascii=False, indent=2)
+    handle, new = tempfile.mkstemp(prefix=".metadata_", dir=target.parent)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            file.write(text)
+        os.replace(new, target)
+    except BaseException:
+        Path(new).unlink(missing_ok=True)
+        raise
+
+
+class SuggestMeanings:
+    def __init__(self):
+        self.label = "Suggest Meanings with AI"
+        self.description = ("Experimental and optional. Ask a language model for field meanings. The first run sends nothing and shows the list. "
+                            "Names, aliases and types are sent only after you tick it, and values never.")
+
+    def getParameterInfo(self):
+        named = _parameter("layer_names", "Include the names of the layers", "GPBoolean")
+        named.value = True
+        send = _parameter("send", "Send this list", "GPBoolean")
+        send.value = False
+        return [*_place(), _parameter("address", "Address of the service", required=True), _parameter("model", "Model", required=True),
+                _parameter("token", "Token, not saved", "GPStringHidden"), named, send]
+
+    def updateParameters(self, parameters):
+        _refresh_place(parameters)
+
+    def updateMessages(self, parameters):
+        params = {p.name: p for p in parameters}
+        for key, check in (("address", ai.address), ("model", ai.model_name)):
+            if text := params[key].valueAsText:
+                try:
+                    check(text)
+                except ai.Refused as error:
+                    params[key].setErrorMessage(str(error))
+
+    def execute(self, parameters, messages):
+        params = {p.name: p for p in parameters}
+        try:
+            with _session():
+                _checkpoint()
+                m, files = _resolve(params)
+                url = ai.address(params["address"].valueAsText)
+                token = ai.token_text(params["token"].valueAsText)
+                model = ai.model_name(params["model"].valueAsText, token)
+                target = _suggestions_file(files[0])
+                if target.exists() and not ai.is_own(target):
+                    raise _Problem("Close or move the .suggestions file. It cannot be read, or this tool did not write it.")
+                defaults, glossary = _load(files[0])
+                with readers.preserve_table_selections(m) as tables:
+                    items = _sources(m, tables)
+                    proposals = _proposals(items, glossary)
+                listing, left = _to_send(items, proposals, defaults["fields"], bool(params["layer_names"].value),
+                                         _found_personal(files[1]))
+                if left:
+                    messages.addMessage(f"Left out: {left} fields that are personal, have a meaning from a person, or hold something private in the name or alias.")
+                if not listing:
+                    raise _Problem("No field is left to ask about.")
+                saved = ai.load(target)
+                listed = ai.digest(url, model, [content for _, content, _ in listing])
+                _checkpoint()
+                if not params["send"].value or saved["listed"] != listed:
+                    self._show(listing, bool(params["send"].value), messages)
+                    _save_suggestions(target, listed, saved["suggestions"], saved["earlier"])
+                    return
+                found = dict(saved["suggestions"])
+                count = 0
+                for position, (layer, content, known) in enumerate(listing, 1):
+                    _checkpoint()
+                    arcpy.SetProgressorLabel(f"Asking about table {position} of {len(listing)}")
+                    texts = ai.read_answer(ai.ask(url, model, token, content, _checkpoint), known, token)
+                    for field in known.values():
+                        found.pop(layer + "/" + field, None)
+                        if field in texts:
+                            found[layer + "/" + field] = {"meaning": texts[field], "ticket": proposals[layer, field]["ticket"]}
+                            count += 1
+                _checkpoint()
+                # An open form can still hold words that this answer replaces.
+                _save_suggestions(target, listed, found, {key: sorted(texts) for key, texts in ai.words(saved).items()})
+            asked = sum(len(known) for _, _, known in listing)
+            messages.addMessage(f"Saved {count} suggestions for {asked} fields. Open Suggest Metadata, read them under Fields and tick the ones to use.")
+        except readers.Cancelled:
+            messages.addWarningMessage("Cancelled. No suggestion was saved.")
+        except Exception as error:  # noqa: BLE001 - expose only tool-authored messages in Pro
+            detail = "No suggestion was saved. " + (str(error) if isinstance(error, (_Problem, ai.Refused)) else
+                                                    "Check the data sources, selections, defaults and folder permissions.")
+            messages.addErrorMessage(detail)
+            raise arcpy.ExecuteError(detail) from None
+
+    @staticmethod
+    def _show(listing, ticked, messages):
+        if ticked:
+            messages.addWarningMessage("Nothing was sent, because the list, the address or the model is not the one that you saw before.")
+        messages.addMessage("Nothing was sent. This is the whole text that would be sent, one request for each table:")
+        messages.addMessage("Instructions: " + ai.INSTRUCTIONS)
+        for _, content, _ in listing:
+            messages.addMessage(content)
+        messages.addMessage("Read the names. To send them, tick Send this list and run again.")

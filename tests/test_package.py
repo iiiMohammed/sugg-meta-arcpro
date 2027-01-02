@@ -34,7 +34,7 @@ def test_package_matches_git_and_rebuilds_identically(tmp_path, source):
                 "src/metadata_author/missing.py", "src/metadata_author/arabic.py", "src/metadata_author/glossary.py",
                 "src/metadata_author/meanings.py", "src/metadata_author/shapes.py", "src/metadata_author/context.py", "src/metadata_author/exposure.py",
                 "src/metadata_author/checks.py", "src/metadata_author/people.py",
-                "src/metadata_author/standards.py", "src/metadata_author/words.py"}
+                "src/metadata_author/standards.py", "src/metadata_author/words.py", "src/metadata_author/ai.py", "src/suggest_metadata.SuggestMeanings.pyt.xml"}
     expected.update(f"docs/images/{name}.png" for name in (
         "catalog-toolbox", "showcase-buildings", "showcase-districts", "showcase-map", "showcase-permits",
         "showcase-stops", "showcase-trees", "tool-fields", "tool-form"))
@@ -46,7 +46,7 @@ def test_package_matches_git_and_rebuilds_identically(tmp_path, source):
                          "tests/unit/test_missing.py", "tests/unit/test_keys.py", "tests/unit/test_last_basics.py", "tests/unit/test_links.py",
                          "tests/unit/test_missing.py", "tests/unit/test_meanings.py",
                          "tests/unit/test_profile.py", "tests/unit/test_readers.py", "tests/unit/test_shapes.py",
-                         "tests/unit/test_standards.py", "tests/unit/test_toolbox.py"})
+                         "tests/unit/test_standards.py", "tests/unit/test_toolbox.py", "tests/unit/test_ai.py"})
     expected.add("LICENSE")
     names = subprocess.check_output(["git", "ls-tree", "--name-only", "HEAD"], cwd=ROOT).decode().splitlines()
     expected.update({"LICENSE", "NOTICE"}.intersection(names))

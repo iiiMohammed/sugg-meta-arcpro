@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata xml:lang="en">
+ <tool xmlns="" name="SuggestMeanings" displayname="Suggest Meanings with AI" toolboxalias="suggestmetadata">
+  <parameters>
+   <param name="output_folder" displayname="Output folder" type="Required" direction="Input" datatype="Folder" expression="output_folder">
+    <dialogReference>&lt;p&gt;The folder that you use in Suggest Metadata. The suggestions are saved in its subfolder named metadata.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="map" displayname="Map" type="Required" direction="Input" datatype="String" expression="map">
+    <dialogReference>&lt;p&gt;The map whose fields need a meaning. The map and its data are not changed.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="address" displayname="Address of the service" type="Required" direction="Input" datatype="String" expression="address">
+    <dialogReference>&lt;p&gt;The address of a service that speaks the OpenAI protocol, such as https://example.com/v1. It must begin with https. Only a service on this computer can use http, such as http://localhost:11434/v1.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="model" displayname="Model" type="Required" direction="Input" datatype="String" expression="model">
+    <dialogReference>&lt;p&gt;The name of the model, as the service writes it.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="token" displayname="Token, not saved" type="Optional" direction="Input" datatype="String Hidden" expression="{token}">
+    <dialogReference>&lt;p&gt;The key for the service, if it needs one. The tool does not save it. Type it again for each run.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="layer_names" displayname="Include the names of the layers" type="Optional" direction="Input" datatype="Boolean" expression="{layer_names}">
+    <dialogReference>&lt;p&gt;The name of the layer helps the model to choose between two readings of a word. Clear the box to send a number instead.&lt;/p&gt;</dialogReference>
+   </param>
+   <param name="send" displayname="Send this list" type="Optional" direction="Input" datatype="Boolean" expression="{send}">
+    <dialogReference>&lt;p&gt;Leave it clear for the first run. That run sends nothing and shows the whole text that would be sent. Read it, tick the box and run again. When the list, the address or the model changes, nothing is sent until you have seen the new list.&lt;/p&gt;</dialogReference>
+   </param>
+  </parameters>
+  <summary>&lt;p&gt;Experimental and optional. Asks a language model that you choose for the meaning of fields. It sends the names of layers and fields, their aliases and types, and never values. The first run sends nothing and shows you the list.&lt;/p&gt;</summary>
+  <usage>&lt;p&gt;Run it once to see the list, tick Send this list and run it again. Then open Suggest Metadata with the same folder and map, and tick the suggestions to use under Fields. A suggestion can be wrong. Fields that look personal and fields that already have a meaning from a person are not sent.&lt;/p&gt;</usage>
+ </tool>
+ <dataIdInfo>
+  <idCitation>
+   <resTitle>Suggest Meanings with AI</resTitle>
+  </idCitation>
+  <idAbs>&lt;p&gt;Experimental and optional. Asks a language model that you choose for the meaning of fields. It sends the names of layers and fields, their aliases and types, and never values. The first run sends nothing and shows you the list.&lt;/p&gt;</idAbs>
+  <searchKeys>
+   <keyword>metadata</keyword>
+  </searchKeys>
+ </dataIdInfo>
+ <distInfo>
+  <distributor>
+   <distorFormat>
+    <formatName>ArcToolbox Tool</formatName>
+   </distorFormat>
+  </distributor>
+ </distInfo>
+</metadata>

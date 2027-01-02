@@ -1034,8 +1034,10 @@ class _Column:
 _TABLE_STYLE = ' style="border-collapse:collapse;width:100%"'
 _HEAD_STYLE = ' style="padding:6px 16px 6px 0;border-bottom:2px solid #444;text-align:left"'
 _CELL_STYLE = ' style="padding:6px 16px 6px 0;border-bottom:1px solid #d9d9d9" valign="top"'
+AI_BASIS = exposure.AI_BASIS
 _ORIGINS = {
     "author": "were written by the author", "shared defaults": "come from the shared defaults",
+    AI_BASIS: "were suggested by an AI model and accepted by the author",
     "other map": "come from another map", "data source": "come from the field aliases",
     fieldrules.SOURCE: "come from the metadata of the source",
     "name rule": "were suggested from the field names", context.VALUES: "were suggested from the names and values",
@@ -1985,7 +1987,7 @@ def suggest_fields(layers, inherited=None, keep=False, shown=None, answers=None)
             if not field.get("personal") and _outside_domain(layer, field):
                 field["_outside"] = True
         exposure.withhold(layer, lambda field, name=layer["name"]: meaning_basis(answers or {}, name, field),
-                          (shown or {}).get(layer["name"]))
+                          (shown or {}).get(layer["name"]), lambda field, name=layer["name"]: meaning_basis({}, name, field))
     return layers
 
 
@@ -1996,7 +1998,8 @@ def _override(answers, layer_name, field):
 def meaning_basis(answer, layer_name, field):
     author = (_override(answer, layer_name, field).get("meaning_en") or "").strip()
     if author and not looks_personal(author) and not non_english_script(author):
-        return author, "author"
+        # The answers record which text was accepted. Once the author rewrites it, it is the author's own.
+        return author, AI_BASIS if author == answer.get("ai_meanings", {}).get(f"{layer_name}/{field['name']}") else "author"
     proposal = field.get("suggested", {})
     if proposal.get("meaning"):
         return proposal["meaning"], proposal["basis"]

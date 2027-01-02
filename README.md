@@ -1,6 +1,6 @@
 # Suggest Metadata for ArcGIS Pro
 
-**Suggest Metadata** writes the first draft of a map description and a field dictionary from the data already in an ArcGIS Pro project. It uses rules, runs on your computer and sends nothing out. You check the draft and add the purpose, owner and terms of use. Source records stay as they are, and there is no publishing step.
+**Suggest Metadata** writes the first draft of a map description and a field dictionary from the data already in an ArcGIS Pro project. It uses rules, runs on your computer and sends nothing out. A second, optional tool can ask an AI service of your choice for field meanings. You check the draft and add the purpose, owner and terms of use. Source records stay as they are, and there is no publishing step.
 
 ## What it finds by itself
 
@@ -51,6 +51,10 @@ The tool shows values only for fields that it knows to be harmless, such as a bu
 ### It finds records that break your own rules
 
 A geodatabase can say which codes, ranges and subtypes are allowed. The tool warns when a field breaks them. Tick **List records that break a rule** to get a CSV file with the object ID of each such record, also for links to a missing record and for repeated keys. It never shows the values. See the [author guide](docs/author-guide.md).
+
+### It can ask an AI model, if you want
+
+**Suggest Meanings with AI** is a separate, experimental tool for fields that the rules cannot explain. You choose the service, also one on your own computer. The first run sends nothing and shows the exact text. After your tick it sends names, aliases and types, never values. You then tick the suggestions to use. In a blind test about 1 in 25 suggestions was wrong, so read each one. See the [author guide](docs/author-guide.md).
 
 ### It opens with what a reader needs first
 
