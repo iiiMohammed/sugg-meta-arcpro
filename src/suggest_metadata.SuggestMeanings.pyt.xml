@@ -24,14 +24,14 @@
     <dialogReference>&lt;p&gt;Leave it clear for the first run. That run sends nothing and shows the whole text that would be sent. Read it, tick the box and run again. When the list, the address or the model changes, nothing is sent until you have seen the new list.&lt;/p&gt;</dialogReference>
    </param>
   </parameters>
-  <summary>&lt;p&gt;Optional. Asks a language model that you choose for the meaning of fields. It sends the names of layers and fields, their aliases and types, and never values. The first run sends nothing and shows you the list.&lt;/p&gt;</summary>
+  <summary>&lt;p&gt;Experimental and optional. Asks a language model that you choose for the meaning of fields. It sends the names of layers and fields, their aliases and types, and never values. The first run sends nothing and shows you the list.&lt;/p&gt;</summary>
   <usage>&lt;p&gt;Run it once to see the list, tick Send this list and run it again. Then open Suggest Metadata with the same folder and map, and tick the suggestions to use under Fields. A suggestion can be wrong. Fields that look personal and fields that already have a meaning from a person are not sent.&lt;/p&gt;</usage>
  </tool>
  <dataIdInfo>
   <idCitation>
    <resTitle>Suggest Meanings with AI</resTitle>
   </idCitation>
-  <idAbs>&lt;p&gt;Optional. Asks a language model that you choose for the meaning of fields. It sends the names of layers and fields, their aliases and types, and never values. The first run sends nothing and shows you the list.&lt;/p&gt;</idAbs>
+  <idAbs>&lt;p&gt;Experimental and optional. Asks a language model that you choose for the meaning of fields. It sends the names of layers and fields, their aliases and types, and never values. The first run sends nothing and shows you the list.&lt;/p&gt;</idAbs>
   <searchKeys>
    <keyword>metadata</keyword>
   </searchKeys>

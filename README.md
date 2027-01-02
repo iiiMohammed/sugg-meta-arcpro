@@ -54,7 +54,7 @@ A geodatabase can say which codes, ranges and subtypes are allowed. The tool war
 
 ### It can ask an AI model, if you want
 
-**Suggest Meanings with AI** is a separate tool for fields that the rules cannot explain. You choose the service, also one on your own computer. The first run sends nothing and shows the exact text. After your tick it sends names, aliases and types, never values. You then tick the suggestions to use. See the [author guide](docs/author-guide.md).
+**Suggest Meanings with AI** is a separate, experimental tool for fields that the rules cannot explain. You choose the service, also one on your own computer. The first run sends nothing and shows the exact text. After your tick it sends names, aliases and types, never values. You then tick the suggestions to use. In a blind test about 1 in 25 suggestions was wrong, so read each one. See the [author guide](docs/author-guide.md).
 
 ### It opens with what a reader needs first
 

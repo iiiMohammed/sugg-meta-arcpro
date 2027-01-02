@@ -36,7 +36,16 @@ This step is optional. **Suggest Metadata** works without it and never contacts 
 
 The suggestions are kept in `metadata/<map name>.suggestions`. You can delete this file. The meanings that you accepted stay in your answers, with their origin. A suggestion disappears when the alias or type of its field changes.
 
-A model can be wrong and sound sure. Compare each suggestion with the data before you tick it.
+A model can be wrong and sound sure. Compare each suggestion with the data before you tick it. Watch for a detail that the alias does not hold, and for a short form that was read wrongly.
+
+The tool is experimental. In a blind test on 2027-01-02 with 22 public layers and the model qwen3.8-27b, two other models judged the meanings of 378 fields and a third settled their differences:
+
+| | Right | Wrong, of the meanings shown | Empty |
+|---|---|---|---|
+| Suggest Metadata alone | 84.4% | 3.9% | 12.2% |
+| With every AI suggestion accepted unread | 95.5% | 4.0% | 0.3% |
+
+On the layers with Arabic or Persian aliases, right rose from 75.3% to 95.4%. The goal for wrong meanings is at most 2%. Another model or other data can give other figures.
 
 ## Control the scan
 

@@ -5,4 +5,4 @@
 - [x] Build the second tool and the table of suggestions, with help.
 - [x] Revise the constitution and the documents.
 - [ ] Review, attempt to break it, run by hand in ArcGIS Pro.
-- [ ] Run the blind test and state its figures.
+- [x] Run the blind test and state its figures: see the author guide. Wrong misses its limit, so the tool is called experimental.

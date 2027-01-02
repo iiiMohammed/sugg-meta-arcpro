@@ -1088,7 +1088,7 @@ def _save_suggestions(target, listed, suggestions):
 class SuggestMeanings:
     def __init__(self):
         self.label = "Suggest Meanings with AI"
-        self.description = ("Optional. Ask a language model for field meanings. The first run sends nothing and shows the list. "
+        self.description = ("Experimental and optional. Ask a language model for field meanings. The first run sends nothing and shows the list. "
                             "Names, aliases and types are sent only after you tick it, and values never.")
 
     def getParameterInfo(self):
