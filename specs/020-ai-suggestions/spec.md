@@ -34,7 +34,7 @@ Rules explain about three of four fields on maps that they have not seen. Two te
 - FR10. The answer is accepted only as one short line of English for a field that was sent, or as empty. Everything else is dropped: other fields, long text, markup, web addresses and private values.
 - FR11. The model decides nothing else. What is personal, which values are shown, units, keys and links stay with the rules and the author.
 - FR12. A suggestion is used only after the author ticks it. It never replaces a meaning by the author. A suggestion lapses when the alias or type of its field changes.
-- FR13. The saved profile says that the meaning came from a model and was accepted by the author. The answers record the accepted text under `ai_meanings`, so that the origin does not depend on another file. A text that the author rewrites is the author's own. An accepted text counts for one map and is not taken into another.
+- FR13. The saved profile says that the meaning came from a model and was accepted by the author. The answers record the accepted text under `ai_meanings`, so that the origin does not depend on another file. A text that the author rewrites is the author's own. The exact words of a saved suggestion count as accepted, unless the form shows the suggestion without a tick or the saved answers already hold the words as the author's own. An accepted text counts for one map and is not taken into another.
 
 ### Wording
 

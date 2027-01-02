@@ -429,10 +429,11 @@ def _offers(proposals, offered, written):
             and offered[key].casefold() != proposal["meaning_en"].casefold()]
 
 
-def _accept(params, answers, offered, saved):
+def _accept(params, answers, offered, saved, found):
     """Take the suggestions that the author ticked, and record their origin. A meaning that the author typed stays.
 
     saved holds the answers of the last run. A text that was accepted then counts until the author rewrites it.
+    found holds every suggestion that fits its field, also one that is not offered.
     """
     accepted = saved.get("ai_meanings", {})
     rows = params["ai_suggestions"].values or []
@@ -453,6 +454,11 @@ def _accept(params, answers, offered, saved):
             raise _Problem("Refresh the field tables. A field with a ticked suggestion has a newer meaning in the saved answers.")
         entry["meaning_en"] = entry["meaning_en"] or _text(text)
         taken[key] = text
+    # An old form can hold an accepted text that the saved answers have lost. As a text of the author it could open values,
+    # so the words of a suggestion count as the author's own only when the form shows it without a tick or the saved answers say so.
+    listed = {layer + "/" + field for layer, field, *_ in rows}
+    taken.update({key: text for key, text in found.items()
+                  if key not in listed and (key not in written or saved["fields"][key]["meaning_en"] != text)})
     taken = {key: text for key, text in taken.items() if answers["fields"].get(key, {}).get("meaning_en") == text}
     if taken:
         answers["ai_meanings"] = taken
@@ -478,7 +484,7 @@ def _rows(proposals, saved):
     return meanings, units
 
 
-def _answers(params, proposals, offered=None, saved=None):
+def _answers(params, proposals, offered=None, saved=None, found=None):
     raw = {key: params[key].valueAsText or "" for key in (*_LABELS, *_STANDARD_LABELS)}
     raw["ai_use"] = raw["ai_use"] or mdgen.AI_USE_DEFAULT
     answers = {k: v for k, v in _validate(raw).items() if k == "fields" or v}
@@ -497,7 +503,7 @@ def _answers(params, proposals, offered=None, saved=None):
             value = _text(value or "")
             if value and value != proposals[key][k]:
                 answers["fields"].setdefault(layer + "/" + field, {"meaning_en": "", "unit": ""})[k] = value
-    _accept(params, answers, offered or {}, saved or {})
+    _accept(params, answers, offered or {}, saved or {}, found or {})
     for (layer, field), proposal in proposals.items():
         key = layer + "/" + field
         edit = answers["fields"].get(key, {})
@@ -974,7 +980,7 @@ class SuggestMetadata:
                     # A person can have explained the field in the shared defaults or another map since the form was opened.
                     offered = {layer + "/" + field: text for (layer, field), proposal in proposals.items()
                                if (text := found.get(layer + "/" + field)) and (not proposal["told"] or taken.get(layer + "/" + field) == text)}
-                    answers, sensitive = _answers(params, proposals, offered, saved)
+                    answers, sensitive = _answers(params, proposals, offered, saved, found)
                     ticks = _shown(params, proposals, sensitive)
                     if ticks:
                         answers["shown_values"] = ticks

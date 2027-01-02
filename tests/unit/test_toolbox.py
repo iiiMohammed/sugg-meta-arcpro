@@ -1407,9 +1407,37 @@ def test_an_old_form_cannot_replace_a_newer_meaning_of_the_author(session, asked
     assert session.answers.read_bytes() == before
 
 
-def test_typing_the_same_text_in_a_form_that_shows_no_suggestion_is_not_acceptance(session, asked):
+@pytest.mark.parametrize("loss", ["answers deleted", "newer meaning", "explained elsewhere"])
+def test_an_old_form_cannot_turn_an_accepted_text_into_one_by_the_author(session, asked, loss):
+    rename_alias(session, "Batch")
+    asked.answer = '{"1": "Building type"}'
     suggest(asked)
+    session.params["ai_suggestions"].values = [["Sites", "kind", "Building type", True]]
+    session.run()
+    session.tool.updateParameters(session.ps)
+    restore(session)
+    assert not session.params["ai_suggestions"].values and session.params["fields"].values[0][2] == "Building type"
+    if loss == "newer meaning":
+        doc = json.loads(session.answers.read_bytes())
+        del doc["ai_meanings"]
+        doc["fields"]["Sites/kind"]["meaning_en"] = "Phase of the work"
+        session.answers.write_text(json.dumps(doc))
+    else:
+        session.answers.unlink()
+    if loss == "explained elsewhere":
+        (session.answers.parent / "defaults.json").write_text('{"fields": {"kind": {"meaning_en": "Phase of the work"}}}')
+    session.run()
+    assert origin(session)["basis"] == session.toolbox.exposure.AI_BASIS
+    assert "Open" not in session.profile.read_text() + session.table.metadata.description
+
+
+def test_a_text_by_the_author_stays_so_when_a_model_suggests_the_same(session, asked):
+    suggest(asked)
+    suggestions = asked.file.read_bytes()
+    asked.file.unlink()
     session.params["fields"].values = [["Sites", "kind", "State of the gate"]]
+    session.run()
+    asked.file.write_bytes(suggestions)
     session.run()
     assert origin(session)["basis"] == "author" and "ai_meanings" not in session.answers.read_text()
 
