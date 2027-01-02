@@ -47,7 +47,7 @@ _QUALIFIER = re.compile(rf"(?<![\w.$#@-]){_PART}(?:{_PART})+(?=\w)")
 _SHORT_QUALIFIER = re.compile(rf"^{_PART}(?=[^\W\d]\S*$)")
 _FILE = re.compile(r"\.(?:csv|txt|xlsx?|dbf|shp|(?:geo)?json|km[lz]|gpkg)$", re.IGNORECASE)
 _PLACE = re.compile(
-    r"://|\\\\|[^\W\d][\w-]*\\\w|\b[a-z]:[\\/]|(?:^|\s)~?/\w+/\w|\d{1,3}(?:\.\d{1,3}){3}|(?:[\da-f]{0,4}:){3,}|\b(?:localhost|[a-z][\w-]*[\d.][\w.-]*):\d{4,5}\b|\bwww\."
+    r"://|\\\\|[^\W\d][\w-]*\\\w|\b[a-z]:[\\/]|(?:^|\s)~?/\w+/\w|\d{1,3}(?:\.\d{1,3}){3}|(?:[\da-f]{0,4}:){3,}|\b(?:localhost|[a-z][\w-]*[\d.][\w.-]*):\d{4,5}\b|\bwww\.|\b(?:[\w-]+\.){2,}[a-z]{2,}/\w"
     r"|\.(?:com|net|org|gov|edu|local|lan|internal|sde|gdb|mdb)\b"
     r"|\b(?:server|database|data source|initial catalog|user id|uid|\w*(?:account|access)key)\s*=", re.IGNORECASE)
 
@@ -84,8 +84,8 @@ def table(layer, fields, number, named=True):
         short, label = _plain(name).rpartition(".")[2], _plain(alias)
         if label.endswith("." + short):
             label = ""
-        label = _QUALIFIER.sub("", _QUOTED.sub("", label))
-        if not short or _private(short) or _private(label):
+        whole, label = label, _QUALIFIER.sub("", _QUOTED.sub("", label))
+        if not short or any(map(_private, (short, whole, label))):
             continue
         key = str(len(known) + 1)
         known[key] = name
@@ -249,9 +249,8 @@ _SAYS_NOTHING = frozenset("unknown unclear none empty null unsure undefined".spl
 
 
 def _reads_as_english(text):
-    """Half of the words are enough, and capitals such as AADT do not count, because a short phrase can hold a technical word."""
-    rest = re.sub(r"\b[A-Z][A-Z0-9:.]+\b", " ", text)
-    return any(map(mdgen.context.reads_as_english, re.findall(r"[^\W\d_]{2,}", rest))) and mdgen.context.reads_as_english(rest + " the")
+    """Most words must be English. Capitals such as AADT and the short forms of units do not count."""
+    return mdgen.context.reads_as_english(re.sub(r"\b(?:[A-Z][A-Z0-9:.]+|pH|sq|[ckm]?m|ha|kg|kWh?)\b", " ", text))
 
 
 def meaning(text, token=""):

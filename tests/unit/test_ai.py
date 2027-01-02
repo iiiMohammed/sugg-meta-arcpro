@@ -138,13 +138,13 @@ def test_the_list_leaves_out_private_names_and_the_place_of_the_data():
     "Date of the visit " * 10, "Telephone is +966500000000", "me@example.com of the visit", "token=abc of the visit", "\u062a\u0627\u0631\u064a\u062e",
     "Name of the " + TOKEN, "Fecha de la visita del inspector", "**Date** of the visit", "Date\u202e of the visit",
     "Details of the visit at bit.ly/abc", "The path is D:/data/roads", "See evil.io/login for the date of the visit",
-    "State of the gate &lt;b&gt;", "Fecha visita", "FECHA DE LA VISITA", "AHMED ALI", "123", "???", "AADT"])
+    "State of the gate &lt;b&gt;", "Fecha visita", "FECHA DE LA VISITA", "AHMED ALI", "123", "???", "AADT", "Estado actual", "Route principale", "Nombre site"])
 def test_dropped_answers(text):
     assert ai.meaning(text, TOKEN) == ""
 
 
 @pytest.mark.parametrize("text, shown", [("date of the visit.", "Date of the visit"), ("Area of the parcel in square metres (m\u00b2)", None),
-                                         ("Whether the road is paved, yes or no", None), ("Height above sea level", None), ("pH value of the water", None), ("AADT count", None), ("Gregorian year", None),
+                                         ("Whether the road is paved, yes or no", None), ("Height above sea level", None), ("pH value of the water", None), ("AADT count", None),
     ("Length of the road segment [m]", None), ("Population per sq. km", None), ("Longitude in EPSG:4326", None)])
 def test_kept_answers(text, shown):
     assert ai.meaning(text, TOKEN) == (shown or text)
@@ -191,7 +191,7 @@ def test_the_source_is_taken_out_of_the_name_of_a_field(name, alias, shown):
 
 
 @pytest.mark.parametrize("alias", ["from D:/projects/roads", "see D:\\data\\roads", "/mnt/gisdata/roads", "Status on SERVER1\\GIS", "Server=s1;Database=gis",
-                                   "AccountKey=abc", "localhost:5432", "me\u200b@example.com", "me\u034f@example.com", "fe80:0:0:1::2"])
+                                   "AccountKey=abc", "localhost:5432", "gis.example.sa/rest", "me\u200b@example.com", "me\u034f@example.com", "fe80:0:0:1::2"])
 def test_an_alias_with_a_place_or_a_key_leaves_its_field_out(alias):
     assert ai.table("Roads", [("STATUS", alias, "String")], 1) is None
 

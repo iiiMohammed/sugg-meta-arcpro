@@ -437,10 +437,7 @@ def _accept(params, answers, offered, saved):
     accepted = saved.get("ai_meanings", {})
     rows = params["ai_suggestions"].values or []
     written = {key for key, entry in saved.get("fields", {}).items() if entry["meaning_en"]}
-    # The form lists a suggestion until the field has a meaning. Without a row and without saved answers that say so,
-    # the answers were removed under an open form, and the text came from an accepted suggestion.
-    listed = {layer + "/" + field for layer, field, *_ in rows}
-    taken = {**{key: text for key, text in offered.items() if key not in listed | written}, **accepted}
+    taken = dict(accepted)
     for layer, field, text in params["fields"].values or []:
         # A shared default can say the same now. What the author accepted for this map stays in its answers.
         if text and accepted.get(layer + "/" + field) == text:
@@ -973,7 +970,10 @@ class SuggestMetadata:
                     if any(t.getSelectionSet() is not None for t in tables if hasattr(t, "getSelectionSet")):
                         messages.addWarningMessage("Confirm table selections before editing other records.")
                     proposals = _proposals(items, glossary)
-                    offered = _offered(proposals, files[0])
+                    found, taken = _offered(proposals, files[0]), saved.get("ai_meanings", {})
+                    # A person can have explained the field in the shared defaults or another map since the form was opened.
+                    offered = {layer + "/" + field: text for (layer, field), proposal in proposals.items()
+                               if (text := found.get(layer + "/" + field)) and (not proposal["told"] or taken.get(layer + "/" + field) == text)}
                     answers, sensitive = _answers(params, proposals, offered, saved)
                     ticks = _shown(params, proposals, sensitive)
                     if ticks:

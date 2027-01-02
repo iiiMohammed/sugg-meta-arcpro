@@ -1404,11 +1404,22 @@ def test_an_old_form_cannot_replace_a_newer_meaning_of_the_author(session, asked
     assert session.answers.read_bytes() == before
 
 
-def test_the_origin_stays_when_the_answers_are_removed_under_an_open_form(session, asked):
-    accept(session, asked)
-    session.answers.unlink()
+def test_typing_the_same_text_in_a_form_that_shows_no_suggestion_is_not_acceptance(session, asked):
+    suggest(asked)
+    session.params["fields"].values = [["Sites", "kind", "State of the gate"]]
     session.run()
-    assert origin(session)["basis"] == session.toolbox.exposure.AI_BASIS
+    assert origin(session)["basis"] == "author" and "ai_meanings" not in session.answers.read_text()
+
+
+@pytest.mark.parametrize("name", ["defaults.json", "Other.json"])
+def test_an_old_form_cannot_replace_a_newer_meaning_from_elsewhere(session, asked, name):
+    suggest(asked)
+    session.params["ai_suggestions"].values = [["Sites", "kind", "State of the gate", True]]
+    field = "kind" if name == "defaults.json" else "Roads/kind"
+    (session.answers.parent / name).write_text(json.dumps({"fields": {field: {"meaning_en": "Phase of the work"}}}))
+    with pytest.raises(RuntimeError, match="no longer fits"):
+        session.run()
+    assert not session.answers.exists()
 
 
 def test_an_accepted_suggestion_is_not_taken_into_another_map(session, asked):
