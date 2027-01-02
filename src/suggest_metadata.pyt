@@ -457,10 +457,10 @@ def _accept(params, answers, offered, saved, found):
     # An old form can hold an accepted text that the saved answers have lost. As a text of the author it could open values,
     # so the words of a suggestion count as the author's own only when the form shows it without a tick or the saved answers say so.
     taken = {key: text for key, text in taken.items() if answers["fields"].get(key, {}).get("meaning_en") == text}
-    listed = {layer + "/" + field for layer, field, *_ in rows}
+    listed = {(layer + "/" + field, text) for layer, field, text, _ in rows}
     for key, texts in found.items():
         text = answers["fields"].get(key, {}).get("meaning_en")
-        if key in taken or key in listed or text not in texts:
+        if key in taken or (key, text) in listed or text not in texts:
             continue
         if key not in written:
             taken[key] = text

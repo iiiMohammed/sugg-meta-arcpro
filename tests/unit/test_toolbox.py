@@ -1472,6 +1472,18 @@ def test_an_old_form_keeps_the_origin_of_words_that_a_later_answer_replaced(sess
     assert origin(session)["basis"] == session.toolbox.exposure.AI_BASIS
 
 
+def test_a_row_for_another_suggestion_does_not_make_the_words_of_a_model_the_authors(session, asked):
+    suggest(asked)
+    session.tool.updateParameters(session.ps)
+    restore(session)
+    asked.answer = '{"1": "Kind of the gate"}'
+    for _ in range(2):
+        asked.run()
+    session.params["fields"].values = [["Sites", "kind", "Kind of the gate"]]
+    session.run()
+    assert origin(session)["basis"] == session.toolbox.exposure.AI_BASIS
+
+
 def test_cancelling_the_list_saves_nothing(session, asked, monkeypatch):
     digest = session.toolbox.ai.digest
     monkeypatch.setattr(session.toolbox.ai, "digest", lambda *args: setattr(session.arcpy.env, "isCancelled", True) or digest(*args))
